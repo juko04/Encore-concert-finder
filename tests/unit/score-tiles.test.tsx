@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import {
+  ScoreTiles,
+  factorTitle,
+  scoreTintColor,
+  scoreVerdict,
+} from '@/components/index/ScoreTiles';
+
+describe('score helpers', () => {
+  it('maps scores to verdict words at the documented cutoffs', () => {
+    expect(scoreVerdict(100)).toBe('Strong');
+    expect(scoreVerdict(75)).toBe('Strong');
+    expect(scoreVerdict(74.9)).toBe('Good');
+    expect(scoreVerdict(55)).toBe('Good');
+    expect(scoreVerdict(50)).toBe('Fair');
+    expect(scoreVerdict(35)).toBe('Fair');
+    expect(scoreVerdict(34.9)).toBe('Low');
+    expect(scoreVerdict(0)).toBe('Low');
+  });
+
+  it('titles factors as "<Name> Fit"', () => {
+    expect(factorTitle('artist')).toBe('Artist Fit');
+    expect(factorTitle('distance')).toBe('Distance Fit');
+  });
+
+  it('runs red -> orange -> green and clamps out-of-range scores', () => {
+    const red = scoreTintColor(0, 0);
+    const orange = scoreTintColor(50, 0);
+    const green = scoreTintColor(100, 0);
+    expect(red).toBe('#d93a2b');
+    expect(orange).toBe('#f29a1f');
+    expect(green).toBe('#1f9d55');
+    expect(scoreTintColor(-20, 0)).toBe(red);
+    expect(scoreTintColor(140, 0)).toBe(green);
+  });
+});
+
+describe('ScoreTiles', () => {
+  const factors = {
+    artist: {
+      score: 69,
+      explanation: 'Spotify: trending up in your listening',
+    },
+    distance: { score: 65.6, explanation: 'Close to home' },
+    price: { score: 50, explanation: 'No ticket budget configured' },
+  };
+
+  it('renders one tile per factor with its score, verdict and explanation', () => {
+    render(<ScoreTiles factors={factors} overallScore={64.4} />);
+    const artist = screen.getByTestId('score-tile-artist');
+    expect(artist).toHaveTextContent('Artist Fit');
+    expect(artist).toHaveTextContent('69');
+    expect(artist).toHaveTextContent('Good');
+    expect(artist).toHaveTextContent('Spotify: trending up in your listening');
+    expect(screen.getByTestId('score-tile-distance')).toHaveTextContent('65.6');
+    expect(screen.getByTestId('score-tile-price')).toHaveTextContent('Fair');
+  });
+
+  it('places the overall-score dot on the 0-100 bar, clamped', () => {
+    const { rerender } = render(
+      <ScoreTiles factors={factors} overallScore={64.4} />,
+    );
+    expect(screen.getByTestId('overall-score-dot').style.left).toBe('64.4%');
+    rerender(<ScoreTiles factors={factors} overallScore={250} />);
+    expect(screen.getByTestId('overall-score-dot').style.left).toBe('100%');
+  });
+
+  it('omits the dot without an overall score and renders nothing without factors', () => {
+    const { rerender, container } = render(
+      <ScoreTiles factors={factors} overallScore={null} />,
+    );
+    expect(screen.queryByTestId('overall-score-dot')).not.toBeInTheDocument();
+    rerender(<ScoreTiles factors={{}} overallScore={50} />);
+    expect(container.innerHTML).toBe('');
+  });
+});
