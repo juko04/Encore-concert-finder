@@ -11,6 +11,14 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - **Active Branch:** `feat/festival-groups-affinity-locations` (PR #22, stacked on `fix/ui-discover-auth-v2` / PR #21). Nothing merged.
 - **Current Status:** Integrated and verified locally 2026-11-25 across unit, PostgreSQL integration, production build, Playwright E2E, and headless Chromium live UI checks. Ready for PR #22 CI verification and independent review.
 
+### Latest (2026-11-30, branch `feature/reviews-demo`, from `main` after PR #27)
+
+- **Reviews DEMO preview (sample data only, not a live feature):** `/reviews` hub (venues/artists tabs, option A) links to profile pages `/reviews/venues/[slug]` and `/reviews/artists/[slug]` (option C); `/reviews/journal` is the "My journal" tab (option B; entries added there live only in React state and are labeled "not saved"). A persistent amber DEMO banner sits on every `/reviews` page, and concert pages gain "Sample data" rating chips, "What attendees say", "Know the artist" and "Plan your night" sections when the headliner/venue name matches a fixture (otherwise an honest "No reviews yet" state).
+- **Invariant 12:** all content comes from invented fixtures in `lib/reviews-demo/data.ts`; nothing reads or writes live tables. `lib/reviews-demo/guard.ts` gates it with `NEXT_PUBLIC_ENABLE_REVIEWS_DEMO`: on by default in `next dev`, off in production/test unless set to `true` (routes then `notFound()`, header link and concert sections are hidden). Firsthand-review product decisions (visibility model, post-demo backlog item 7) are unchanged and still open.
+- **Fixture names:** venues The Church Nightclub, Ogden Theatre, Bluebird Theater, Fox Theatre (Boulder); artists Ely Oaks, Hania Rani, The Cure, Denver Jazz Collective. The concert-card review variant (chips/quote strip/three-part row) is not chosen or built yet.
+- **Verified locally:** `format:check`, `lint`, `typecheck`, `npm test` (135 files, 1646 tests PASS), `npm run build` (with the flag on) PASS; visual check via static render in headless Chrome. Integration and Playwright E2E not run.
+- **Next action:** independent review; do NOT merge autonomously. Remove or replace the demo layer before any real reviews feature ships.
+
 ### Latest (2026-11-29, branch `fix/detail-breakdown-venue-link`, PR #24, merged with `main`)
 
 - Concert detail: the score tiles (from the redesign below) now show each factor's weight and points plus the sum that makes the match % (`ScoreTiles`, `factorPoints`). Ticket button falls back to venue website → public source event page → venue web search when no ticket URL exists (`lib/events/venue-link.ts`). `CanonicalEventDetail.venue.website` added. The PR's earlier measured inline breakdown + toggle was dropped in favor of the redesign's always-visible tiles.
