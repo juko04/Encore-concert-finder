@@ -27,6 +27,11 @@ function rgbForScore(score: number): [number, number, number] {
 const toHex = (rgb: readonly number[]) =>
   `#${rgb.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 
+/** Full-strength color for a 0-100 score (bars, dots). */
+export function scoreColor(score: number): string {
+  return toHex(rgbForScore(score));
+}
+
 /** Light tile background for a 0-100 score (the full color mixed toward white). */
 export function scoreTintColor(score: number, whiteMix = 0.72): string {
   const rgb = rgbForScore(score);
