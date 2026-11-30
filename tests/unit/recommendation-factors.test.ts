@@ -25,6 +25,7 @@ import { rankEvents } from '@/lib/recommendation/engine';
 import {
   FIXTURE_ARTIST_PREFERENCES,
   FIXTURE_EVENTS,
+  FIXTURE_REFERENCE_DATE,
   FIXTURE_USER_PROFILE,
 } from '@/tests/fixtures/recommendation-fixtures';
 import type { UserArtistPreference } from '@/lib/domain/user-preference';
@@ -1081,6 +1082,7 @@ describe('Recommendation Factors (Independent Factor Unit Tests)', () => {
         },
         artistPreferences: FIXTURE_ARTIST_PREFERENCES,
         presetOverride: 'balanced' as const,
+        referenceDate: FIXTURE_REFERENCE_DATE,
       };
 
       const result = rankEvents(corruptedEvents, corruptedContext);

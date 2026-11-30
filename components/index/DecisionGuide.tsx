@@ -52,7 +52,7 @@ export function DecisionGuide({ event }: { event: DecisionGuideEventInput }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 divide-y divide-zinc-100 p-6 md:grid-cols-2 md:divide-x md:divide-y-0">
+      <div className="grid grid-cols-1 gap-6 divide-y divide-zinc-100 p-6 md:grid-cols-2 md:gap-10 md:divide-y-0">
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
             <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100">

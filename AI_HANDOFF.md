@@ -11,10 +11,16 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - **Active Branch:** `feat/festival-groups-affinity-locations` (PR #22, stacked on `fix/ui-discover-auth-v2` / PR #21). Nothing merged.
 - **Current Status:** Integrated and verified locally 2026-11-25 across unit, PostgreSQL integration, production build, Playwright E2E, and headless Chromium live UI checks. Ready for PR #22 CI verification and independent review.
 
-### Latest (2026-11-25, branch `fix/detail-breakdown-venue-link`, off `main`, uncommitted)
+### Latest (2026-11-29, branch `fix/detail-breakdown-venue-link`, PR #24, merged with `main`)
 
-- Concert detail: factor breakdown now shows each factor's weight, points and the sum that makes the match %; shown inline in the hero's left column when it fits beside the action column (measured), otherwise collapsed behind the toggle. Ticket button falls back to venue website → public source event page → venue web search (`lib/events/venue-link.ts`). `CanonicalEventDetail.venue.website` added.
+- Concert detail: the score tiles (from the redesign below) now show each factor's weight and points plus the sum that makes the match % (`ScoreTiles`, `factorPoints`). Ticket button falls back to venue website → public source event page → venue web search when no ticket URL exists (`lib/events/venue-link.ts`). `CanonicalEventDetail.venue.website` added. The PR's earlier measured inline breakdown + toggle was dropped in favor of the redesign's always-visible tiles.
 - Limits: 0/256 local venues have `website`; `event_sources` is service-role only, so anon/user reads get no source URLs and most no-ticket shows fall to the search link. Proper fix: persist venue-scraped event pages as `events.official_url` at ingestion (not done). Duplicate seen: The Floozies 2026-12-04 at "Fox Theatre" (z2ent) vs "Fox Theatre & Cafe" (TM).
+
+### Latest (2026-11-29, branch `feature/concert-page-redesign`, from `main`)
+
+- **Concert detail page redesign (UI only, no data/scoring/DB changes):** date/venue/price now sit beside a short headliner name (below it, same fonts, for names over 14 chars); the "View Factor Breakdown" drawer is replaced by always-visible color-scored tiles (`components/index/ScoreTiles.tsx`, red 0 / orange 50 / green 100, verdict word, overall-match dot on the 0-100 bar) that fill the hero's remaining height down to the Venue & Logistics card; Venue & Logistics moved under the ticket/watchlist/alert buttons; Decision Guide and the Spotify player share one row and height; vertical divider in the guide removed; Lineup & Billing full width below. Spotify "Listen" heading and attribution line are now screen-reader-only so the player aligns with the guide.
+- **Verified locally:** `format:check`, `lint`, `typecheck`, `build` PASS; unit tests 1630 pass / 4 fail. The same 4 fail on a clean `main` (`recommendation-service.test.ts` x3, `recommendation-factors.test.ts` Scenario 8). Visual check via static render in headless Chrome (live page needs local Supabase). Integration and Playwright E2E not run.
+- **Next action:** independent review; do NOT merge autonomously.
 
 ### Latest (2026-11-25, branch `feat/festival-groups-affinity-locations`, PR #22)
 

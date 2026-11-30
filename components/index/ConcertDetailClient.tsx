@@ -3,13 +3,7 @@
 import { SupportActsLine } from '@/components/index/SupportActsLine';
 import { GenreBadge } from './GenreBadge';
 import { eventGenreList } from '@/lib/genres/catalog-genres';
-import React, {
-  useState,
-  useMemo,
-  useRef,
-  useLayoutEffect,
-  useEffect,
-} from 'react';
+import React, { useState, useMemo } from 'react';
 import type { VenueLink } from '@/lib/events/venue-link';
 import Link from 'next/link';
 import type { IndexEventItem } from './types';
@@ -26,6 +20,8 @@ import {
 import { eventDistanceDetails } from '@/lib/location/radius';
 import { AudioPreviewPlayer } from './AudioPreviewPlayer';
 import { SpotifyArtistEmbed } from './SpotifyArtistEmbed';
+import { ScoreTiles } from './ScoreTiles';
+import { isValidSpotifyArtistId } from '@/lib/spotify/embed';
 import { EventCard } from './EventCard';
 import { EventImage } from './EventImage';
 import { UndoToast } from './UndoToast';
@@ -43,7 +39,6 @@ import {
   ArrowUpRightIcon,
   StarIcon,
   BanIcon,
-  SlidersIcon,
 } from './icons';
 
 export interface ConcertDetailClientProps {
@@ -89,17 +84,6 @@ export function ConcertDetailClient({
     useWatchlist();
 
   const [preferences, setPreferences] = useState(initialPreferences);
-  // Breakdown is shown inline by default when it fits beside the action column;
-  // an explicit toggle by the viewer always wins.
-  const [breakdownToggled, setBreakdownToggled] = useState<boolean | null>(
-    null,
-  );
-  const [breakdownFits, setBreakdownFits] = useState(true);
-  const showFactorDrawer = breakdownToggled ?? breakdownFits;
-  const infoColumnRef = useRef<HTMLDivElement>(null);
-  const actionColumnRef = useRef<HTMLDivElement>(null);
-  const breakdownRef = useRef<HTMLDivElement>(null);
-  const breakdownHeightRef = useRef(0);
 
   const isPersonalized = hasRealMatchScore(event.personalScore);
   const score = event.personalScore?.score ?? 50;
@@ -135,37 +119,14 @@ export function ConcertDetailClient({
       : null;
   const isApproxDistance = distanceDetails?.precision === 'city_centroid';
 
-  const factors = event.personalScore?.factors;
-  const hasFactors = Boolean(factors);
-
-  const useIsoLayoutEffect =
-    typeof window === 'undefined' ? useEffect : useLayoutEffect;
-  useIsoLayoutEffect(() => {
-    const info = infoColumnRef.current;
-    const action = actionColumnRef.current;
-    if (!info || !action || !hasFactors) return;
-    const measure = () => {
-      const breakdown = breakdownRef.current;
-      const visibleHeight = breakdown?.offsetHeight ?? 0;
-      if (visibleHeight > 0) breakdownHeightRef.current = visibleHeight;
-      // Columns stacked (narrow screens): no empty space beside the actions.
-      const sideBySide = action.offsetLeft > info.offsetLeft;
-      const infoWithout = info.offsetHeight - visibleHeight;
-      setBreakdownFits(
-        sideBySide &&
-          infoWithout + breakdownHeightRef.current <= action.offsetHeight + 8,
-      );
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', measure);
-      return () => window.removeEventListener('resize', measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(info);
-    observer.observe(action);
-    return () => observer.disconnect();
-  }, [hasFactors]);
+  // Short names put the date/venue/price block beside the name; long names drop it below, with
+  // the same fonts and item layout either way.
+  const infoBeside = headlinerName.length <= 14;
+  const headlinerArtist =
+    event.artists.find((a) => a.name === headlinerName) ?? event.artists[0];
+  const hasListen =
+    Boolean(event.spotifyPreviewTrack) ||
+    isValidSpotifyArtistId(headlinerArtist?.spotifyArtistId);
 
   const handlePreferenceChange = (
     artistId: string,
@@ -223,11 +184,9 @@ export function ConcertDetailClient({
           }}
         />
 
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
-          <div
-            ref={infoColumnRef}
-            className="min-w-0 max-w-3xl flex-1 space-y-4"
-          >
+        <div className="flex flex-col gap-8 lg:flex-row">
+          {/* Left: badges, name + quick facts, score tiles (tiles fill the leftover height) */}
+          <div className="flex min-w-0 flex-1 flex-col gap-6">
             {/* Badges */}
             <div className="flex flex-wrap items-center gap-2">
               {statusBadge && (
@@ -262,101 +221,105 @@ export function ConcertDetailClient({
               ) : null}
             </div>
 
-            {/* Artist & Title */}
-            <div>
-              <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-zinc-900 sm:text-4xl lg:text-5xl">
-                {headlinerName}
-              </h1>
+            <div
+              data-testid="hero-header"
+              data-info-layout={infoBeside ? 'beside' : 'below'}
+              className={`flex flex-col gap-5 ${
+                infoBeside ? 'lg:flex-row lg:items-center lg:gap-9' : ''
+              }`}
+            >
+              {/* Artist & Title */}
+              <div className="min-w-0">
+                <h1
+                  className={`font-extrabold tracking-tight text-zinc-900 ${
+                    infoBeside
+                      ? 'pb-1 text-5xl leading-none sm:text-6xl lg:text-7xl'
+                      : 'text-3xl leading-tight sm:text-4xl lg:text-5xl'
+                  }`}
+                >
+                  {headlinerName}
+                </h1>
 
-              <SupportActsLine
-                acts={supportActs}
-                className="mt-1 text-base font-medium text-zinc-600"
-              />
+                <SupportActsLine
+                  acts={supportActs}
+                  className="mt-1 text-base font-medium text-zinc-600"
+                />
 
-              {event.title && event.title !== headlinerName && (
-                <p className="mt-1 text-sm italic text-zinc-500">
-                  {event.title}
-                </p>
-              )}
-            </div>
-
-            {/* Practical Quick Facts Grid */}
-            <div className="grid grid-cols-1 gap-3 border-t border-zinc-100 pt-4 sm:grid-cols-3">
-              <div className="flex items-center gap-2.5">
-                <CalendarIcon className="h-4 w-4 shrink-0 text-zinc-400" />
-                <div>
-                  <div className="text-sm font-semibold text-zinc-900">
-                    {formatIndexEventDate(event)}
-                  </div>
-                  {event.timezone && (
-                    <div className="font-mono text-[11px] text-zinc-400">
-                      Timezone: {event.timezone}
-                    </div>
-                  )}
-                </div>
+                {event.title && event.title !== headlinerName && (
+                  <p className="mt-1 text-sm italic text-zinc-500">
+                    {event.title}
+                  </p>
+                )}
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <MapPinIcon className="h-4 w-4 shrink-0 text-zinc-400" />
-                <div>
-                  <div className="text-sm font-semibold text-zinc-900">
-                    {event.venueName || 'Venue TBA'}
-                  </div>
-                  <div className="text-[11px] text-zinc-400">
-                    {event.city ? `${event.city}` : ''}
-                    {event.region ? `, ${event.region}` : ''}
-                    {distanceMiles !== null &&
-                      ` (${isApproxDistance ? 'approx. ' : ''}${distanceMiles} mi)`}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <TicketIcon className="h-4 w-4 shrink-0 text-zinc-400" />
-                <div>
-                  <div className="font-mono text-sm font-semibold tabular-nums text-zinc-900">
-                    {formatIndexPrice(
-                      event.minPrice,
-                      event.maxPrice,
-                      event.currency,
-                      event.eventKind,
-                      event.ticketUrl,
-                    )}
-                  </div>
-                  <div className="text-[11px] text-zinc-500">
-                    Age policy: {event.ageRestriction || 'Not listed'}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Personalized Factor Breakdown (inline when it fits) */}
-            {factors && (
+              {/* Practical quick facts: beside a short name, in a row below a long one */}
               <div
-                ref={breakdownRef}
-                data-testid="factor-breakdown"
-                className={`border-t border-zinc-100 pt-5 ${
-                  breakdownToggled === true
-                    ? 'block'
-                    : breakdownToggled === false || !breakdownFits
-                      ? 'hidden'
-                      : 'hidden lg:block'
+                className={`flex flex-wrap gap-x-10 gap-y-3 ${
+                  infoBeside
+                    ? 'lg:flex-shrink-0 lg:flex-col lg:flex-nowrap'
+                    : ''
                 }`}
               >
-                <FactorBreakdown
-                  factors={factors}
-                  score={score}
-                  isSuppressed={isDisliked}
-                />
+                <div className="flex items-center gap-3">
+                  <CalendarIcon className="h-6 w-6 shrink-0 text-zinc-900" />
+                  <div>
+                    <div className="text-[19px] font-bold leading-tight text-zinc-900">
+                      {formatIndexEventDate(event)}
+                    </div>
+                    {event.timezone && (
+                      <div className="text-[13px] text-zinc-500">
+                        Timezone: {event.timezone}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <MapPinIcon className="h-6 w-6 shrink-0 text-zinc-900" />
+                  <div>
+                    <div className="text-[19px] font-bold leading-tight text-zinc-900">
+                      {event.venueName || 'Venue TBA'}
+                    </div>
+                    <div className="text-[13px] text-zinc-500">
+                      {event.city ? `${event.city}` : ''}
+                      {event.region ? `, ${event.region}` : ''}
+                      {distanceMiles !== null &&
+                        ` (${isApproxDistance ? 'approx. ' : ''}${distanceMiles} mi)`}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <TicketIcon className="h-6 w-6 shrink-0 text-zinc-900" />
+                  <div>
+                    <div className="text-[19px] font-extrabold tabular-nums leading-tight text-zinc-900">
+                      {formatIndexPrice(
+                        event.minPrice,
+                        event.maxPrice,
+                        event.currency,
+                        event.eventKind,
+                        event.ticketUrl,
+                      )}
+                    </div>
+                    <div className="text-[13px] text-zinc-500">
+                      Age policy: {event.ageRestriction || 'Not listed'}
+                    </div>
+                  </div>
+                </div>
               </div>
+            </div>
+
+            {event.personalScore?.factors && (
+              <ScoreTiles
+                factors={event.personalScore.factors}
+                overallScore={isPersonalized ? score : null}
+                isSuppressed={isDisliked}
+              />
             )}
           </div>
 
-          {/* Action Box: Direct Ticket Link + Save + Alert */}
-          <div
-            ref={actionColumnRef}
-            className="flex shrink-0 flex-col gap-2.5 border-t border-zinc-100 pt-6 sm:w-72 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0"
-          >
+          {/* Right: poster, ticket link, save, alert, then venue & logistics */}
+          <div className="flex w-full shrink-0 flex-col gap-2.5 lg:w-[340px]">
             <EventImage
               event={event}
               className="aspect-[4/3] w-full rounded-xl"
@@ -459,227 +422,15 @@ export function ConcertDetailClient({
               </div>
             )}
 
-            {/* Factor breakdown toggle button */}
-            {factors && (
-              <button
-                type="button"
-                aria-expanded={showFactorDrawer}
-                onClick={() => setBreakdownToggled(!showFactorDrawer)}
-                className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
-              >
-                <SlidersIcon className="h-3.5 w-3.5 text-zinc-500" />
-                <span>
-                  {showFactorDrawer
-                    ? 'Hide Factor Breakdown'
-                    : 'View Factor Breakdown'}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Main 2-Column Section: Decision Guide (Why vs Considerations) + Lineup/Player */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-        {/* Left 2 Columns: Decision Guide & Lineup */}
-        <div className="space-y-6 lg:col-span-2">
-          <DecisionGuide event={event} />
-
-          {festivalDays.length > 1 && (
+            {/* Venue & Logistics Profile */}
             <div
-              data-testid="festival-days"
-              className="shadow-xs space-y-3 rounded-3xl border border-zinc-200/90 bg-white p-6"
+              data-testid="venue-logistics"
+              className="mt-1 space-y-2.5 rounded-2xl border border-zinc-200/90 bg-white p-5 text-sm text-zinc-600"
             >
-              <h2 className="text-base font-bold text-zinc-900">
-                Festival days
+              <h2 className="text-lg font-bold text-zinc-900">
+                Venue & Logistics
               </h2>
-              <ul className="flex flex-wrap gap-2">
-                {(() => {
-                  const dateCounts = new Map<string, number>();
-                  for (const d of festivalDays) {
-                    dateCounts.set(
-                      d.localStartDate,
-                      (dateCounts.get(d.localStartDate) ?? 0) + 1,
-                    );
-                  }
-                  const seenByDate = new Map<string, number>();
-                  return festivalDays.map((d) => {
-                    const label = formatFestivalRange(
-                      d.localStartDate,
-                      d.localStartDate,
-                    );
-                    const hasDuplicateDate =
-                      (dateCounts.get(d.localStartDate) ?? 0) > 1;
-                    const idx = (seenByDate.get(d.localStartDate) ?? 0) + 1;
-                    seenByDate.set(d.localStartDate, idx);
-                    return (
-                      <li key={d.id}>
-                        <Link
-                          href={`/concerts/${d.id}`}
-                          aria-current={d.id === event.id ? 'page' : undefined}
-                          title={d.name}
-                          className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                            d.id === event.id
-                              ? 'border-zinc-900 bg-zinc-900 text-white'
-                              : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300'
-                          }`}
-                        >
-                          {hasDuplicateDate ? `${label} (${idx})` : label}
-                        </Link>
-                      </li>
-                    );
-                  });
-                })()}
-              </ul>
-            </div>
-          )}
 
-          {/* Lineup & Billing Details with Preference Modifiers */}
-          <div className="shadow-xs space-y-4 rounded-3xl border border-zinc-200/90 bg-white p-6">
-            <h2 className="text-base font-bold text-zinc-900">
-              Lineup & Billing Details
-            </h2>
-            <p className="text-xs text-zinc-500">
-              Manage your artist affinity. Favoriting a headliner ensures high
-              priority; ignoring a headliner hides the show from your
-              recommendations.
-            </p>
-
-            <div className="space-y-3 pt-2">
-              {event.artists.map((artist) => {
-                const artistId = artist.id || artist.name;
-                const currentPref = preferences.find(
-                  (p) => p.artistId === artistId,
-                );
-                return (
-                  <div
-                    key={artistId}
-                    className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-100 bg-zinc-50/60 p-4 sm:flex-row sm:items-center"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-zinc-900">
-                          {artist.name}
-                        </span>
-                        <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-600">
-                          {artist.billingPosition}
-                        </span>
-                        {currentPref && (
-                          <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
-                            {currentPref.level}
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-xs text-zinc-400">
-                        {artist.billingPosition === 'headliner'
-                          ? 'Primary performer / headliner'
-                          : artist.billingPosition === 'support'
-                            ? 'Touring support act'
-                            : 'Lineup performer'}
-                      </p>
-                    </div>
-
-                    {/* Quick Preference Buttons */}
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePreferenceChange(
-                            artistId,
-                            artist.name,
-                            'favorite',
-                          )
-                        }
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                          currentPref?.level === 'favorite'
-                            ? 'border-amber-300 bg-amber-50 text-amber-800'
-                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
-                        }`}
-                      >
-                        <StarIcon
-                          className="h-3 w-3"
-                          filled={currentPref?.level === 'favorite'}
-                        />
-                        <span>Favorite</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePreferenceChange(artistId, artist.name, 'like')
-                        }
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                          currentPref?.level === 'like'
-                            ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
-                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
-                        }`}
-                      >
-                        <HeartIcon
-                          className="h-3 w-3"
-                          filled={currentPref?.level === 'like'}
-                        />
-                        <span>Like</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePreferenceChange(
-                            artistId,
-                            artist.name,
-                            'ignore',
-                          )
-                        }
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                          currentPref?.level === 'ignore'
-                            ? 'border-rose-300 bg-rose-50 text-rose-800'
-                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
-                        }`}
-                      >
-                        <BanIcon className="h-3 w-3" />
-                        <span>Ignore</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Audio Player & Venue Profile */}
-        <div className="space-y-6">
-          {/* Audio: legacy track preview if supplied, otherwise a Spotify listen for the headliner */}
-          {event.spotifyPreviewTrack ? (
-            <div className="space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                Audio Sample
-              </h2>
-              <AudioPreviewPlayer
-                track={event.spotifyPreviewTrack}
-                artistName={headlinerName}
-                posterColor={event.posterColor}
-              />
-            </div>
-          ) : (
-            <SpotifyArtistEmbed
-              spotifyArtistId={
-                (
-                  event.artists.find((a) => a.name === headlinerName) ??
-                  event.artists[0]
-                )?.spotifyArtistId
-              }
-              artistName={headlinerName}
-            />
-          )}
-
-          {/* Venue & Logistics Profile */}
-          <div className="shadow-xs space-y-4 rounded-3xl border border-zinc-200/90 bg-white p-6">
-            <h2 className="text-base font-bold text-zinc-900">
-              Venue & Logistics
-            </h2>
-
-            <div className="space-y-3 text-xs text-zinc-600">
               <div>
                 <span className="font-semibold text-zinc-800">Venue: </span>
                 <span>{event.venueName || 'Venue TBA'}</span>
@@ -698,26 +449,26 @@ export function ConcertDetailClient({
                   <span className="font-semibold text-zinc-800">
                     Coordinates:{' '}
                   </span>
-                  <span className="font-mono text-[11px] text-zinc-500">
+                  <span className="font-mono text-[13px] text-zinc-500">
                     {event.lat.toFixed(4)}, {event.lng.toFixed(4)}
                   </span>
                 </div>
               )}
 
-              <div className="pt-1">
+              <div className="pt-0.5">
                 <a
                   href={mapSearchUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-zinc-700 hover:text-zinc-900 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-800 hover:text-zinc-900 hover:underline"
                 >
-                  <MapPinIcon className="h-3.5 w-3.5 text-zinc-400" />
+                  <MapPinIcon className="h-4 w-4 text-zinc-500" />
                   <span>Open in Google Maps ↗</span>
                 </a>
               </div>
 
               {event.vibeTags && event.vibeTags.length > 0 && (
-                <div className="pt-2">
+                <div className="pt-1.5">
                   <span className="font-semibold text-zinc-800">
                     Vibe & Atmosphere:{' '}
                   </span>
@@ -734,6 +485,195 @@ export function ConcertDetailClient({
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Decision Guide + Listen: the player matches the guide's height */}
+      <div
+        className={`grid grid-cols-1 gap-6 ${
+          hasListen ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''
+        }`}
+      >
+        <DecisionGuide event={event} />
+
+        {hasListen && (
+          <div data-testid="listen-column" className="flex flex-col">
+            {/* Audio: legacy track preview if supplied, otherwise a Spotify listen for the headliner */}
+            {event.spotifyPreviewTrack ? (
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Audio Sample
+                </h2>
+                <AudioPreviewPlayer
+                  track={event.spotifyPreviewTrack}
+                  artistName={headlinerName}
+                  posterColor={event.posterColor}
+                />
+              </div>
+            ) : (
+              <SpotifyArtistEmbed
+                spotifyArtistId={headlinerArtist?.spotifyArtistId}
+                artistName={headlinerName}
+              />
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-6">
+        {festivalDays.length > 1 && (
+          <div
+            data-testid="festival-days"
+            className="shadow-xs space-y-3 rounded-3xl border border-zinc-200/90 bg-white p-6"
+          >
+            <h2 className="text-base font-bold text-zinc-900">Festival days</h2>
+            <ul className="flex flex-wrap gap-2">
+              {(() => {
+                const dateCounts = new Map<string, number>();
+                for (const d of festivalDays) {
+                  dateCounts.set(
+                    d.localStartDate,
+                    (dateCounts.get(d.localStartDate) ?? 0) + 1,
+                  );
+                }
+                const seenByDate = new Map<string, number>();
+                return festivalDays.map((d) => {
+                  const label = formatFestivalRange(
+                    d.localStartDate,
+                    d.localStartDate,
+                  );
+                  const hasDuplicateDate =
+                    (dateCounts.get(d.localStartDate) ?? 0) > 1;
+                  const idx = (seenByDate.get(d.localStartDate) ?? 0) + 1;
+                  seenByDate.set(d.localStartDate, idx);
+                  return (
+                    <li key={d.id}>
+                      <Link
+                        href={`/concerts/${d.id}`}
+                        aria-current={d.id === event.id ? 'page' : undefined}
+                        title={d.name}
+                        className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                          d.id === event.id
+                            ? 'border-zinc-900 bg-zinc-900 text-white'
+                            : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300'
+                        }`}
+                      >
+                        {hasDuplicateDate ? `${label} (${idx})` : label}
+                      </Link>
+                    </li>
+                  );
+                });
+              })()}
+            </ul>
+          </div>
+        )}
+
+        {/* Lineup & Billing Details with Preference Modifiers */}
+        <div className="shadow-xs space-y-4 rounded-3xl border border-zinc-200/90 bg-white p-6">
+          <h2 className="text-base font-bold text-zinc-900">
+            Lineup & Billing Details
+          </h2>
+          <p className="text-xs text-zinc-500">
+            Manage your artist affinity. Favoriting a headliner ensures high
+            priority; ignoring a headliner hides the show from your
+            recommendations.
+          </p>
+
+          <div className="space-y-3 pt-2">
+            {event.artists.map((artist) => {
+              const artistId = artist.id || artist.name;
+              const currentPref = preferences.find(
+                (p) => p.artistId === artistId,
+              );
+              return (
+                <div
+                  key={artistId}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-100 bg-zinc-50/60 p-4 sm:flex-row sm:items-center"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-zinc-900">
+                        {artist.name}
+                      </span>
+                      <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-600">
+                        {artist.billingPosition}
+                      </span>
+                      {currentPref && (
+                        <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                          {currentPref.level}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      {artist.billingPosition === 'headliner'
+                        ? 'Primary performer / headliner'
+                        : artist.billingPosition === 'support'
+                          ? 'Touring support act'
+                          : 'Lineup performer'}
+                    </p>
+                  </div>
+
+                  {/* Quick Preference Buttons */}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePreferenceChange(
+                          artistId,
+                          artist.name,
+                          'favorite',
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                        currentPref?.level === 'favorite'
+                          ? 'border-amber-300 bg-amber-50 text-amber-800'
+                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <StarIcon
+                        className="h-3 w-3"
+                        filled={currentPref?.level === 'favorite'}
+                      />
+                      <span>Favorite</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePreferenceChange(artistId, artist.name, 'like')
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                        currentPref?.level === 'like'
+                          ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <HeartIcon
+                        className="h-3 w-3"
+                        filled={currentPref?.level === 'like'}
+                      />
+                      <span>Like</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePreferenceChange(artistId, artist.name, 'ignore')
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                        currentPref?.level === 'ignore'
+                          ? 'border-rose-300 bg-rose-50 text-rose-800'
+                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <BanIcon className="h-3 w-3" />
+                      <span>Ignore</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -770,92 +710,6 @@ export function ConcertDetailClient({
 
       {/* Undo Toast */}
       <UndoToast undoStack={undoStack} onUndo={undo} />
-    </div>
-  );
-}
-
-const FACTOR_ORDER = ['artist', 'distance', 'price'] as const;
-const FACTOR_LABELS: Record<(typeof FACTOR_ORDER)[number], string> = {
-  artist: 'Artist Fit',
-  distance: 'Distance Fit',
-  price: 'Price Fit',
-};
-
-function formatPoints(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-/** Shows each factor's score, its weight, and how they add up to the match %. */
-function FactorBreakdown({
-  factors,
-  score,
-  isSuppressed,
-}: {
-  factors: NonNullable<IndexEventItem['personalScore']>['factors'];
-  score: number;
-  isSuppressed: boolean;
-}) {
-  const rows = FACTOR_ORDER.flatMap((key) => {
-    const factor = factors?.[key];
-    if (!factor) return [];
-    const weight =
-      typeof factor.weight === 'number' && Number.isFinite(factor.weight)
-        ? factor.weight
-        : null;
-    // Same rounding as the scoring engine's weighted contribution.
-    const points =
-      weight === null ? null : Math.round((factor.score * weight) / 10) / 10;
-    return [{ key, factor, weight, points }];
-  });
-  const hasWeights = rows.length > 0 && rows.every((r) => r.points !== null);
-
-  return (
-    <div>
-      <h3 className="text-sm font-bold text-zinc-900">
-        How the {formatPoints(score)}% match is calculated
-      </h3>
-      <p className="mt-0.5 text-xs text-zinc-500">
-        {hasWeights
-          ? 'Each factor is scored 0–100, multiplied by its weight from your scoring settings, then added up.'
-          : 'Deterministic scoring factors across artist affinity, distance, and price.'}
-      </p>
-
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {rows.map(({ key, factor, weight, points }) => (
-          <div
-            key={key}
-            className="rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-700">
-                {FACTOR_LABELS[key]}
-              </span>
-              <span className="font-mono text-xs font-bold text-zinc-900">
-                {factor.score}/100
-              </span>
-            </div>
-            {weight !== null && points !== null && (
-              <div className="mt-1 font-mono text-[11px] tabular-nums text-zinc-600">
-                × {weight}% weight = {formatPoints(points)} pts
-              </div>
-            )}
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-              {factor.explanation}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      {hasWeights && (
-        <p className="mt-3 font-mono text-[11px] tabular-nums text-zinc-600">
-          {rows.map((r) => formatPoints(r.points ?? 0)).join(' + ')} ={' '}
-          <span className="font-bold text-zinc-900">
-            {isSuppressed
-              ? '0 (suppressed: disliked artist)'
-              : `${formatPoints(score)}%`}
-          </span>
-        </p>
-      )}
     </div>
   );
 }
