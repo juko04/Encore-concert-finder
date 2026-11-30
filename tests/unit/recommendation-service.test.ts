@@ -136,14 +136,18 @@ describe('Production Recommendation Service (getPersonalizedDiscoverData)', () =
   const referenceInstant = '2026-10-25T12:00:00Z';
 
   describe('scoreEventForUser (concert detail page scoring)', () => {
+    const elyFuture = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const elyLocalDate = elyFuture.toISOString().slice(0, 10);
+    const elyStartsAt = `${elyLocalDate}T05:00:00Z`;
+
     const elyEvent = {
       id: 'event-ely',
       title: 'Ely Oaks',
       venueName: 'The Church Nightclub',
       city: 'Denver',
       region: 'CO',
-      localStartDate: '2026-11-28',
-      startsAt: '2026-11-29T05:00:00Z',
+      localStartDate: elyLocalDate,
+      startsAt: elyStartsAt,
       timezone: 'America/Denver',
       startTimePrecision: 'instant',
       status: 'scheduled',

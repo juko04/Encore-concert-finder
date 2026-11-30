@@ -11,6 +11,12 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - **Active Branch:** `feat/festival-groups-affinity-locations` (PR #22, stacked on `fix/ui-discover-auth-v2` / PR #21). Nothing merged.
 - **Current Status:** Integrated and verified locally 2026-11-25 across unit, PostgreSQL integration, production build, Playwright E2E, and headless Chromium live UI checks. Ready for PR #22 CI verification and independent review.
 
+### Latest (2026-11-29, branch `feature/concert-page-redesign`, from `main`)
+
+- **Concert detail page redesign (UI only, no data/scoring/DB changes):** date/venue/price now sit beside a short headliner name (below it, same fonts, for names over 14 chars); the "View Factor Breakdown" drawer is replaced by always-visible color-scored tiles (`components/index/ScoreTiles.tsx`, red 0 / orange 50 / green 100, verdict word, overall-match dot on the 0-100 bar) that fill the hero's remaining height down to the Venue & Logistics card; Venue & Logistics moved under the ticket/watchlist/alert buttons; Decision Guide and the Spotify player share one row and height; vertical divider in the guide removed; Lineup & Billing full width below. Spotify "Listen" heading and attribution line are now screen-reader-only so the player aligns with the guide.
+- **Verified locally:** `format:check`, `lint`, `typecheck`, `build` PASS; unit tests 1630 pass / 4 fail. The same 4 fail on a clean `main` (`recommendation-service.test.ts` x3, `recommendation-factors.test.ts` Scenario 8). Visual check via static render in headless Chrome (live page needs local Supabase). Integration and Playwright E2E not run.
+- **Next action:** independent review; do NOT merge autonomously.
+
 ### Latest (2026-11-25, branch `feat/festival-groups-affinity-locations`, PR #22)
 
 - **Three completed workstreams (picked up from WIP on `fix/ui-discover-auth-v2` + cross-layer coordinator fixes):**

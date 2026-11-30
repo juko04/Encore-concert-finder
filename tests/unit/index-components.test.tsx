@@ -487,18 +487,52 @@ describe('Index Components Unit Tests', () => {
       expect(screen.getByText('Open in Google Maps ↗')).toBeInTheDocument();
       expect(screen.getByText('Editorial Decision Guide')).toBeInTheDocument();
 
-      // Toggle personalized factor drawer
-      const factorButton = screen.getByRole('button', {
-        name: /view factor breakdown/i,
-      });
-      fireEvent.click(factorButton);
+      // The factor breakdown is no longer a toggled drawer: score tiles are always shown.
+      expect(
+        screen.queryByRole('button', { name: /factor breakdown/i }),
+      ).not.toBeInTheDocument();
 
-      expect(screen.getByText('Artist Fit')).toBeInTheDocument();
-      expect(screen.getByText('100/100')).toBeInTheDocument();
-      expect(screen.getByText('Distance Fit')).toBeInTheDocument();
-      expect(screen.getByText('92/100')).toBeInTheDocument();
-      expect(screen.getByText('Price Fit')).toBeInTheDocument();
-      expect(screen.getByText('90/100')).toBeInTheDocument();
+      const artistTile = screen.getByTestId('score-tile-artist');
+      expect(artistTile).toHaveTextContent('Artist Fit');
+      expect(artistTile).toHaveTextContent('100');
+      expect(artistTile).toHaveTextContent('Strong');
+      const distanceTile = screen.getByTestId('score-tile-distance');
+      expect(distanceTile).toHaveTextContent('Distance Fit');
+      expect(distanceTile).toHaveTextContent('92');
+      const priceTile = screen.getByTestId('score-tile-price');
+      expect(priceTile).toHaveTextContent('Price Fit');
+      expect(priceTile).toHaveTextContent('90');
+
+      // Overall match dot sits on the 0-100 scale bar at the event's score
+      const dot = screen.getByTestId('overall-score-dot');
+      expect(dot.style.left).toBe(
+        `${MOCK_INDEX_ITEMS[0].personalScore?.score}%`,
+      );
+
+      // Venue & Logistics now lives in the hero's right column
+      const hero = screen.getByTestId('hero-header').closest('section');
+      expect(hero).toContainElement(screen.getByTestId('venue-logistics'));
+    });
+
+    it('puts the quick facts beside a short name and below a long one', () => {
+      const { rerender } = render(
+        <ConcertDetailClient event={MOCK_INDEX_ITEMS[0]} />,
+      );
+      expect(screen.getByTestId('hero-header').dataset.infoLayout).toBe(
+        'beside',
+      );
+
+      rerender(
+        <ConcertDetailClient
+          event={{
+            ...MOCK_INDEX_ITEMS[0],
+            headlinerName: 'Artist With A Much Longer Billing Name',
+          }}
+        />,
+      );
+      expect(screen.getByTestId('hero-header').dataset.infoLayout).toBe(
+        'below',
+      );
     });
 
     it('uses homeLocation (with city centroid fallback) instead of hardcoded Denver and disambiguates duplicate festival dates', () => {
