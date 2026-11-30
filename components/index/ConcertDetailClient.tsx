@@ -2,6 +2,11 @@
 
 import { SupportActsLine } from '@/components/index/SupportActsLine';
 import { GenreBadge } from './GenreBadge';
+import { isReviewsDemoEnabled } from '@/lib/reviews-demo/guard';
+import {
+  ConcertReviewChips,
+  ConcertReviewsDemoSection,
+} from '@/components/reviews/ConcertReviewsDemo';
 import { eventGenreList } from '@/lib/genres/catalog-genres';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
@@ -58,6 +63,8 @@ export interface ConcertDetailClientProps {
   ) => void;
   onBack?: () => void;
   backHref?: string;
+  /** Show the SAMPLE-data reviews preview. Defaults to the reviews demo feature flag. */
+  reviewsDemo?: boolean;
 }
 
 export function ConcertDetailClient({
@@ -69,6 +76,7 @@ export function ConcertDetailClient({
   onSetPreference,
   onBack,
   backHref = '/',
+  reviewsDemo = isReviewsDemoEnabled(),
 }: ConcertDetailClientProps) {
   const event = useMemo(() => toIndexEventItem(rawEvent), [rawEvent]);
   const relatedEvents = useMemo(
@@ -215,6 +223,13 @@ export function ConcertDetailClient({
                   </span>
                 )
               ) : null}
+
+              {reviewsDemo && (
+                <ConcertReviewChips
+                  headlinerName={headlinerName}
+                  venueName={event.venueName}
+                />
+              )}
             </div>
 
             <div
@@ -493,6 +508,12 @@ export function ConcertDetailClient({
       </div>
 
       <div className="space-y-6">
+        {reviewsDemo && (
+          <ConcertReviewsDemoSection
+            headlinerName={headlinerName}
+            venueName={event.venueName}
+          />
+        )}
         {festivalDays.length > 1 && (
           <div
             data-testid="festival-days"

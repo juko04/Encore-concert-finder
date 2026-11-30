@@ -15,6 +15,7 @@ import {
   UserIcon,
 } from './icons';
 import { signOutAction } from '@/app/login/actions';
+import { isReviewsDemoEnabled } from '@/lib/reviews-demo/guard';
 import { LocationPicker } from '@/components/location/LocationPicker';
 import { TimezoneCookie } from '@/components/location/TimezoneCookie';
 
@@ -95,6 +96,15 @@ export function Header({
       label: 'Calendar',
       icon: CalendarIcon,
     },
+    ...(isReviewsDemoEnabled()
+      ? [
+          {
+            href: '/reviews',
+            label: 'Reviews (demo)',
+            icon: SparklesIcon,
+          },
+        ]
+      : []),
     ...(isAuthenticated
       ? [
           {
