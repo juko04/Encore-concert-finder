@@ -125,6 +125,9 @@ function subscribe(listener: () => void) {
   }
   return () => {
     listeners.delete(listener);
+    // Nothing is showing the lists any more: drop the cache so the next component to mount reads
+    // storage fresh (every write already went to storage, so nothing is lost).
+    if (listeners.size === 0) snapshot = null;
   };
 }
 
