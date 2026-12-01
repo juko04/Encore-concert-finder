@@ -1,5 +1,6 @@
 'use client';
 
+import { BillingName } from '@/components/index/BillingName';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
 import React from 'react';
 import Link from 'next/link';
@@ -57,7 +58,7 @@ export function EventListItem({
 
   return (
     <div
-      className={`group flex flex-col justify-between gap-3 border-b border-zinc-200/80 bg-white px-4 py-3.5 transition-colors hover:bg-zinc-50/80 sm:flex-row sm:items-center ${
+      className={`group relative flex flex-col justify-between gap-3 border-b border-zinc-200/80 bg-white px-4 py-3.5 transition-colors hover:bg-zinc-50/80 sm:flex-row sm:items-center ${
         isDisliked ? 'bg-zinc-50 opacity-60' : ''
       }`}
     >
@@ -74,11 +75,12 @@ export function EventListItem({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
+            {/* after:inset-0 stretches this link over the whole row; the buttons sit above it */}
             <Link
               href={detailUrl}
-              className="focus-visible:outline-hidden truncate text-sm font-semibold text-zinc-900 hover:underline"
+              className="focus-visible:outline-hidden truncate text-sm font-semibold text-zinc-900 after:absolute after:inset-0 hover:underline"
             >
-              {headlinerName}
+              <BillingName name={headlinerName} />
             </Link>
 
             {/* Status Badge */}
@@ -153,7 +155,7 @@ export function EventListItem({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-1">
+        <div className="relative z-10 flex items-center gap-1">
           <button
             type="button"
             onClick={() => onToggleSave?.(event.id, headlinerName)}

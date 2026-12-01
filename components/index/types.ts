@@ -7,6 +7,8 @@ import type {
 } from '@/lib/domain/catalog';
 import type { ScoredEvent } from '@/lib/recommendation/types';
 import { FESTIVAL_BILL_MIN_ARTISTS } from '@/lib/events/lineup';
+import { toFactorDetail } from './factor-detail';
+import { findBackToBackSets } from '@/lib/events/back-to-back';
 import type { ArtistAffinity } from '@/lib/recommendation/artist-affinity';
 
 export type IndexInventoryStatus =
@@ -25,6 +27,13 @@ export type IndexSortBy =
 export interface IndexFactorDetail {
   score: number;
   explanation: string;
+  /** Present when there is no real score to show for this factor. */
+  missing?: {
+    kind: 'left_out' | 'average';
+    message: string;
+    /** What the viewer can set up so the factor counts. */
+    action?: 'location' | 'budget';
+  };
 }
 
 export interface IndexPersonalScore {
@@ -246,10 +255,17 @@ function mapCanonicalToIndexBase(
     (isFestivalBill ? undefined : canonical.artists?.[0]);
   const canonicalAny = canonical as unknown as Record<string, unknown>;
 
+  // Performers sharing a headline set are titled together: "A b2b B".
+  const headlinerNames = (canonical.artists ?? [])
+    .filter((a) => a.billingPosition === 'headliner')
+    .map((a) => a.name);
+  const headlineSet = findBackToBackSets(canonical.title, headlinerNames)[0];
+
   return {
     id: canonical.id,
     title: canonical.title,
-    headlinerName: headliner?.name || canonical.title,
+    headlinerName:
+      headlineSet?.join(' b2b ') || headliner?.name || canonical.title,
     artists: (canonical.artists || []).map((a) => ({
       id: a.id,
       name: a.name,
@@ -349,18 +365,9 @@ export function toIndexEventItem(
       isExploratory: input.isExploratory ?? false,
       matchReason: input.explanation,
       factors: {
-        artist: {
-          score: input.factors.artist.score,
-          explanation: input.factors.artist.explanation,
-        },
-        distance: {
-          score: input.factors.distance.score,
-          explanation: input.factors.distance.explanation,
-        },
-        price: {
-          score: input.factors.price.score,
-          explanation: input.factors.price.explanation,
-        },
+        artist: toFactorDetail(input.factors.artist),
+        distance: toFactorDetail(input.factors.distance),
+        price: toFactorDetail(input.factors.price),
       },
     };
 

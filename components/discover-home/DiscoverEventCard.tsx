@@ -10,6 +10,7 @@ import {
   getVerifiedAvailabilityBadge,
   getCardMatchScoreLabel,
 } from '@/components/index/formatters';
+import { BillingName } from '@/components/index/BillingName';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
 import { GenreBadge } from '@/components/index/GenreBadge';
 import { eventGenreList } from '@/lib/genres/catalog-genres';
@@ -82,7 +83,7 @@ export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
 
       <div className="flex flex-1 flex-col gap-1 p-3.5">
         <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-zinc-900">
-          {headlinerName}
+          <BillingName name={headlinerName} />
         </h3>
         <SupportActsLine
           acts={supportActs}

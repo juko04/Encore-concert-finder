@@ -43,7 +43,8 @@ export default async function HomePage() {
       homeLocation,
       homeRadiusMiles,
       timeZone,
-      artistAffinity: await loadArtistAffinityResolver(
+      // Not awaited here: it loads while the rows are being queried.
+      artistAffinity: loadArtistAffinityResolver(
         user?.id,
         supabase,
         catalogRepo,

@@ -25,6 +25,13 @@ import { eventDistanceDetails } from '@/lib/location/radius';
 import { AudioPreviewPlayer } from './AudioPreviewPlayer';
 import { SpotifyArtistEmbed } from './SpotifyArtistEmbed';
 import { ScoreTiles } from './ScoreTiles';
+import { BillingName } from './BillingName';
+import {
+  findBackToBackSets,
+  isBackToBack,
+  isSameBilling,
+} from '@/lib/events/back-to-back';
+import { SetLocationButton } from '@/components/location/SetLocationButton';
 import { isValidSpotifyArtistId } from '@/lib/spotify/embed';
 import { EventCard } from './EventCard';
 import { EventImage } from './EventImage';
@@ -131,6 +138,16 @@ export function ConcertDetailClient({
   const hasListen =
     Boolean(event.spotifyPreviewTrack) ||
     isValidSpotifyArtistId(headlinerArtist?.spotifyArtistId);
+
+  // Performers sharing a set are listed one by one; the player belongs to one of them.
+  const backToBackSets = findBackToBackSets(
+    event.title,
+    event.artists.map((a) => a.name),
+  );
+  const listenName =
+    isBackToBack(headlinerName) && headlinerArtist
+      ? headlinerArtist.name
+      : headlinerName;
 
   const handlePreferenceChange = (
     artistId: string,
@@ -248,7 +265,7 @@ export function ConcertDetailClient({
                       : 'text-3xl leading-tight sm:text-4xl lg:text-5xl'
                   }`}
                 >
-                  {headlinerName}
+                  <BillingName name={headlinerName} />
                 </h1>
 
                 <SupportActsLine
@@ -256,7 +273,7 @@ export function ConcertDetailClient({
                   className="mt-1 text-base font-medium text-zinc-600"
                 />
 
-                {event.title && event.title !== headlinerName && (
+                {event.title && !isSameBilling(event.title, headlinerName) && (
                   <p className="mt-1 text-sm italic text-zinc-500">
                     {event.title}
                   </p>
@@ -430,6 +447,15 @@ export function ConcertDetailClient({
                 </span>
               </div>
 
+              {!homeLocation && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[13px] text-zinc-500">
+                    Set your location to see how far away this is.
+                  </span>
+                  <SetLocationButton />
+                </div>
+              )}
+
               {event.lat != null && event.lng != null && (
                 <div>
                   <span className="font-semibold text-zinc-800">
@@ -493,14 +519,14 @@ export function ConcertDetailClient({
                 </h2>
                 <AudioPreviewPlayer
                   track={event.spotifyPreviewTrack}
-                  artistName={headlinerName}
+                  artistName={listenName}
                   posterColor={event.posterColor}
                 />
               </div>
             ) : (
               <SpotifyArtistEmbed
                 spotifyArtistId={headlinerArtist?.spotifyArtistId}
-                artistName={headlinerName}
+                artistName={listenName}
               />
             )}
           </div>
@@ -578,6 +604,9 @@ export function ConcertDetailClient({
               const currentPref = preferences.find(
                 (p) => p.artistId === artistId,
               );
+              const partners = backToBackSets
+                .find((set) => set.includes(artist.name))
+                ?.filter((name) => name !== artist.name);
               return (
                 <div
                   key={artistId}
@@ -589,7 +618,7 @@ export function ConcertDetailClient({
                         {artist.name}
                       </span>
                       <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-600">
-                        {artist.billingPosition}
+                        {partners ? 'B2B set' : artist.billingPosition}
                       </span>
                       {currentPref && (
                         <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
@@ -598,11 +627,13 @@ export function ConcertDetailClient({
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-zinc-400">
-                      {artist.billingPosition === 'headliner'
-                        ? 'Primary performer / headliner'
-                        : artist.billingPosition === 'support'
-                          ? 'Touring support act'
-                          : 'Lineup performer'}
+                      {partners
+                        ? `Playing back to back with ${partners.join(' and ')}`
+                        : artist.billingPosition === 'headliner'
+                          ? 'Primary performer / headliner'
+                          : artist.billingPosition === 'support'
+                            ? 'Touring support act'
+                            : 'Lineup performer'}
                     </p>
                   </div>
 

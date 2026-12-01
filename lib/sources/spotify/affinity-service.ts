@@ -13,6 +13,7 @@
  * 4. Conservative Entity Resolution: Matches strictly via external IDs or single exact normalized name.
  */
 
+import { after } from 'next/server';
 import { getServerEnv } from '@/lib/env/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SupabaseSpotifyConnectionRepository } from '@/lib/repositories/spotify-connection-repository';
@@ -53,6 +54,7 @@ interface CachedAffinities {
 
 const affinityCache = new Map<string, CachedAffinities>();
 const lastKnownGoodCache = new Map<string, SpotifyTopArtist[]>();
+const inFlightRefresh = new Map<string, Promise<SpotifyTopArtist[]>>();
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
@@ -72,9 +74,11 @@ export function clearSpotifyAffinityCache(userId?: string): void {
       }
     }
     lastKnownGoodCache.delete(userId);
+    inFlightRefresh.delete(userId);
   } else {
     affinityCache.clear();
     lastKnownGoodCache.clear();
+    inFlightRefresh.clear();
   }
 }
 
@@ -527,8 +531,41 @@ async function enrichGenresSafely(
 }
 
 /**
- * Retrieves cached or active Spotify top artists for recommendation scoring.
- * Checks memory cache first; falls back to full multi-range sync or last-known-good on failure.
+ * Serverless hosts stop a function once its response is sent. `after` asks the host to wait for
+ * this work; outside a request (scripts, tests) the promise simply runs on its own.
+ */
+function keepAliveAfterResponse(work: Promise<unknown>): void {
+  try {
+    after(work);
+  } catch {
+    // Not in a request scope.
+  }
+}
+
+/** One sync per user at a time: concurrent callers share the same request. */
+function refreshOnce(
+  userId: string,
+  options?: SyncSpotifyOptions,
+): Promise<SpotifyTopArtist[]> {
+  const pending = inFlightRefresh.get(userId);
+  if (pending) return pending;
+  const refresh: Promise<SpotifyTopArtist[]> =
+    syncSpotifyTopArtistsAcrossTimeRanges(userId, options)
+      .catch(() => [] as SpotifyTopArtist[]) // Fail closed
+      .finally(() => {
+        if (inFlightRefresh.get(userId) === refresh) {
+          inFlightRefresh.delete(userId);
+        }
+      });
+  inFlightRefresh.set(userId, refresh);
+  return refresh;
+}
+
+/**
+ * Retrieves Spotify top artists for recommendation scoring without making page loads wait on
+ * Spotify: a fresh memory cache is returned as is; otherwise the last known or stored snapshot
+ * is returned immediately and a sync refreshes it in the background. Only a user with no
+ * snapshot at all (first sync) waits for the sync.
  */
 export async function getActiveSpotifyTopArtistsForUser(
   userId: string,
@@ -545,15 +582,17 @@ export async function getActiveSpotifyTopArtistsForUser(
     return cached.artists;
   }
 
-  // 2. Perform synchronized fetch across ranges to build rich composite profile
-  try {
-    const synced = await syncSpotifyTopArtistsAcrossTimeRanges(userId, options);
-    if (synced.length > 0) {
-      return synced;
-    }
-  } catch {
-    // Fail closed
+  // 2. Serve what we already have and refresh behind it
+  const snapshot = await lastKnownOrStored(userId);
+  if (snapshot.length > 0) {
+    keepAliveAfterResponse(refreshOnce(userId, options));
+    return snapshot;
   }
 
+  // 3. Nothing stored yet: wait for the first sync
+  const synced = await refreshOnce(userId, options);
+  if (synced.length > 0) {
+    return synced;
+  }
   return await lastKnownOrStored(userId);
 }
