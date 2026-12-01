@@ -1,3 +1,4 @@
+import type { PriceEntry } from '@/lib/prices/own-price';
 import type {
   CanonicalEventSummary,
   BillingPosition,
@@ -6,7 +7,9 @@ import type {
   StartTimePrecision,
 } from '@/lib/domain/catalog';
 import type { ScoredEvent } from '@/lib/recommendation/types';
-import { FESTIVAL_BILL_MIN_ARTISTS } from '@/lib/events/lineup';
+import { FESTIVAL_BILL_MIN_ARTISTS, isFestivalKind } from '@/lib/events/lineup';
+import { toFactorDetail } from './factor-detail';
+import { findBackToBackSets } from '@/lib/events/back-to-back';
 import type { ArtistAffinity } from '@/lib/recommendation/artist-affinity';
 
 export type IndexInventoryStatus =
@@ -26,7 +29,16 @@ export interface IndexFactorDetail {
   score: number;
   /** Percentage weight (0-100) this factor carries in the composite score. */
   weight?: number;
+  /** Points this factor adds to the match % (the engine's weighted contribution). */
+  points?: number;
   explanation: string;
+  /** Present when there is no real score to show for this factor. */
+  missing?: {
+    kind: 'left_out' | 'average';
+    message: string;
+    /** What the viewer can set up so the factor counts. */
+    action?: 'location' | 'budget';
+  };
 }
 
 export interface IndexPersonalScore {
@@ -83,6 +95,8 @@ export interface IndexEventItem {
   eventKind?: EventKind;
   inventoryStatus: IndexInventoryStatus;
   minPrice?: number | null;
+  /** Signed-in viewer's own price entry (shows with no listed price only). */
+  priceEntry?: PriceEntry;
   maxPrice?: number | null;
   currency?: string | null;
   ticketUrl?: string | null;
@@ -239,8 +253,9 @@ function mapCanonicalToIndexBase(
   | 'factors'
 > {
   const palette = getDeterministicPalette(canonical.id || canonical.title);
-  // A festival-sized bill has no single headliner: the card is titled by the event itself (the
-  // event-named pseudo-artist is dropped from lineups, see lib/events/lineup.ts).
+  // A festival, or any festival-sized bill, has no single headliner: the card is titled by the
+  // event itself (the event-named pseudo-artist is dropped from lineups, see lib/events/lineup.ts).
+  const isFestival = isFestivalKind(canonical.eventKind);
   const isFestivalBill =
     (canonical.artists?.length ?? 0) >= FESTIVAL_BILL_MIN_ARTISTS;
   const headliner =
@@ -248,10 +263,18 @@ function mapCanonicalToIndexBase(
     (isFestivalBill ? undefined : canonical.artists?.[0]);
   const canonicalAny = canonical as unknown as Record<string, unknown>;
 
+  // Performers sharing a headline set are titled together: "A b2b B".
+  const headlinerNames = (canonical.artists ?? [])
+    .filter((a) => a.billingPosition === 'headliner')
+    .map((a) => a.name);
+  const headlineSet = findBackToBackSets(canonical.title, headlinerNames)[0];
+
   return {
     id: canonical.id,
     title: canonical.title,
-    headlinerName: headliner?.name || canonical.title,
+    headlinerName: isFestival
+      ? canonical.title
+      : headlineSet?.join(' b2b ') || headliner?.name || canonical.title,
     artists: (canonical.artists || []).map((a) => ({
       id: a.id,
       name: a.name,
@@ -277,6 +300,7 @@ function mapCanonicalToIndexBase(
     eventKind: canonical.eventKind,
     inventoryStatus,
     minPrice: canonical.minPrice,
+    priceEntry: canonical.priceEntry,
     maxPrice: canonical.maxPrice,
     currency: canonical.currency,
     ticketUrl: canonical.ticketUrl,
@@ -351,21 +375,9 @@ export function toIndexEventItem(
       isExploratory: input.isExploratory ?? false,
       matchReason: input.explanation,
       factors: {
-        artist: {
-          score: input.factors.artist.score,
-          weight: input.factors.artist.weight,
-          explanation: input.factors.artist.explanation,
-        },
-        distance: {
-          score: input.factors.distance.score,
-          weight: input.factors.distance.weight,
-          explanation: input.factors.distance.explanation,
-        },
-        price: {
-          score: input.factors.price.score,
-          weight: input.factors.price.weight,
-          explanation: input.factors.price.explanation,
-        },
+        artist: toFactorDetail(input.factors.artist),
+        distance: toFactorDetail(input.factors.distance),
+        price: toFactorDetail(input.factors.price),
       },
     };
 

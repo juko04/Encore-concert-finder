@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 const WATCHLIST_STORAGE_KEY = 'encore_watchlist_ids';
 const ALERTS_STORAGE_KEY = 'encore_alert_ids';
@@ -22,6 +22,8 @@ export interface UseWatchlistReturn {
   undoStack: UndoItem[];
   undo: () => void;
   clearUndo: () => void;
+  /** False until saved ids have been read from browser storage. */
+  isHydrated: boolean;
 }
 
 export function useWatchlist(
@@ -31,7 +33,9 @@ export function useWatchlist(
   const [savedIds, setSavedIds] = useState<string[]>(initialSavedIds);
   const [alertIds, setAlertIds] = useState<string[]>(initialAlertIds);
   const [undoStack, setUndoStack] = useState<UndoItem[]>([]);
-  const isHydratedRef = useRef(false);
+  // State rather than a ref: nothing may be written back until the stored ids are in state.
+  // (React's development double-mount would otherwise overwrite storage with empty lists.)
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // Load from localStorage on client mount
   useEffect(() => {
@@ -55,13 +59,13 @@ export function useWatchlist(
     } catch {
       // Ignore storage errors in test or sandbox environments
     } finally {
-      isHydratedRef.current = true;
+      setIsHydrated(true);
     }
   }, []);
 
   // Sync savedIds to localStorage
   useEffect(() => {
-    if (!isHydratedRef.current) return;
+    if (!isHydrated) return;
     try {
       if (typeof window !== 'undefined') {
         localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(savedIds));
@@ -69,11 +73,11 @@ export function useWatchlist(
     } catch {
       // Ignore storage quota/permission errors
     }
-  }, [savedIds]);
+  }, [savedIds, isHydrated]);
 
   // Sync alertIds to localStorage
   useEffect(() => {
-    if (!isHydratedRef.current) return;
+    if (!isHydrated) return;
     try {
       if (typeof window !== 'undefined') {
         localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(alertIds));
@@ -81,7 +85,7 @@ export function useWatchlist(
     } catch {
       // Ignore storage errors
     }
-  }, [alertIds]);
+  }, [alertIds, isHydrated]);
 
   const isSaved = useCallback(
     (id: string) => savedIds.includes(id),
@@ -193,5 +197,6 @@ export function useWatchlist(
     undoStack,
     undo,
     clearUndo,
+    isHydrated,
   };
 }

@@ -1,5 +1,7 @@
 import React from 'react';
+import Link from 'next/link';
 import type { IndexFactorDetail } from './types';
+import { SetLocationButton } from '@/components/location/SetLocationButton';
 
 /** Red (0) -> orange (50) -> green (100) stops used for every score color on the detail page. */
 const COLOR_STOPS: ReadonlyArray<readonly [number, number, number]> = [
@@ -57,8 +59,14 @@ function formatPoints(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-/** Points a factor adds to the match: score x weight%, rounded like the scoring engine. */
+/**
+ * Points a factor adds to the match %: the engine's weighted contribution when known,
+ * otherwise score x weight% rounded like the engine. Null without a weight.
+ */
 export function factorPoints(factor: IndexFactorDetail): number | null {
+  if (typeof factor.points === 'number' && Number.isFinite(factor.points)) {
+    return factor.points;
+  }
   if (typeof factor.weight !== 'number' || !Number.isFinite(factor.weight)) {
     return null;
   }
@@ -91,9 +99,22 @@ export function ScoreTiles({
     typeof overallScore === 'number' && Number.isFinite(overallScore)
       ? Math.max(0, Math.min(100, overallScore))
       : null;
-  const points = entries.map(([, factor]) => factorPoints(factor));
+  // Left-out factors count for nothing (their weight moved to the others), so they are not
+  // part of the sum.
+  const counted = entries.filter(
+    ([, factor]) => factor.missing?.kind !== 'left_out',
+  );
+  const countedPoints = counted.map(([, factor]) => factorPoints(factor));
   const showSum =
-    overall !== null && points.every((p): p is number => p !== null);
+    overall !== null &&
+    counted.length > 0 &&
+    countedPoints.every((p): p is number => p !== null);
+  const pointsTotal = countedPoints.reduce<number>(
+    (sum, p) => sum + (p ?? 0),
+    0,
+  );
+  // Re-weighted scores are rounded once at the end, so the shown points can be 0.1 off.
+  const sumIsExact = overall !== null && Math.abs(pointsTotal - overall) < 0.05;
 
   return (
     <div
@@ -134,41 +155,74 @@ export function ScoreTiles({
       </div>
 
       <div className="grid flex-1 grid-cols-1 gap-3.5 sm:grid-cols-3 sm:grid-rows-1">
-        {entries.map(([factorName, factor]) => (
-          <div
-            key={factorName}
-            data-testid={`score-tile-${factorName}`}
-            className="flex min-h-0 flex-col justify-between gap-2 rounded-2xl px-4 py-3.5"
-            style={{ backgroundColor: scoreTintColor(factor.score) }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-base font-bold text-zinc-900">
-                {factorTitle(factorName)}
-              </span>
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-zinc-900">
-                {scoreVerdict(factor.score)}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-5xl font-extrabold leading-none tracking-tight text-zinc-900">
-                {factor.score}
-              </span>
-              <span className="text-sm font-semibold text-zinc-700">/100</span>
-            </div>
-            {factorPoints(factor) !== null && (
-              <div
-                data-testid={`score-weight-${factorName}`}
-                className="text-xs font-semibold tabular-nums text-zinc-800"
-              >
-                × {factor.weight}% weight ={' '}
-                {formatPoints(factorPoints(factor)!)} pts
+        {entries.map(([factorName, factor]) =>
+          factor.missing ? (
+            <div
+              key={factorName}
+              data-testid={`score-tile-${factorName}`}
+              className="flex min-h-0 flex-col justify-between gap-2 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 px-4 py-3.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-bold text-zinc-900">
+                  {factorTitle(factorName)}
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-zinc-600">
+                  {factor.missing.kind === 'left_out'
+                    ? 'Not counted'
+                    : 'Average'}
+                </span>
               </div>
-            )}
-            <p className="text-[13px] leading-snug text-zinc-700">
-              {factor.explanation}
-            </p>
-          </div>
-        ))}
+              <p className="text-[15px] font-semibold leading-snug text-zinc-700">
+                {factor.missing.message}
+              </p>
+              {factor.missing.action === 'location' && <SetLocationButton />}
+              {factor.missing.action === 'budget' && (
+                <Link
+                  href="/preferences"
+                  className="self-start rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100"
+                >
+                  Set budget
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div
+              key={factorName}
+              data-testid={`score-tile-${factorName}`}
+              className="flex min-h-0 flex-col justify-between gap-2 rounded-2xl px-4 py-3.5"
+              style={{ backgroundColor: scoreTintColor(factor.score) }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-bold text-zinc-900">
+                  {factorTitle(factorName)}
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-zinc-900">
+                  {scoreVerdict(factor.score)}
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className="text-5xl font-extrabold leading-none tracking-tight text-zinc-900">
+                  {factor.score}
+                </span>
+                <span className="text-sm font-semibold text-zinc-700">
+                  /100
+                </span>
+              </div>
+              {factorPoints(factor) !== null && (
+                <div
+                  data-testid={`score-weight-${factorName}`}
+                  className="text-xs font-semibold tabular-nums text-zinc-800"
+                >
+                  × {factor.weight}% weight ={' '}
+                  {formatPoints(factorPoints(factor)!)} pts
+                </div>
+              )}
+              <p className="text-[13px] leading-snug text-zinc-700">
+                {factor.explanation}
+              </p>
+            </div>
+          ),
+        )}
       </div>
 
       {showSum && (
@@ -177,7 +231,8 @@ export function ScoreTiles({
           className="text-xs tabular-nums text-zinc-600"
         >
           Each score is multiplied by its weight from your scoring settings:{' '}
-          {points.map((p) => formatPoints(p as number)).join(' + ')} ={' '}
+          {countedPoints.map((p) => formatPoints(p as number)).join(' + ')}{' '}
+          {isSuppressed || sumIsExact ? '=' : '≈'}{' '}
           <span className="font-bold text-zinc-900">
             {isSuppressed
               ? '0 (suppressed: disliked artist)'

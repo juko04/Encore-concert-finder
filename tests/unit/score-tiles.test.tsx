@@ -106,4 +106,36 @@ describe('ScoreTiles', () => {
     expect(screen.queryByTestId('score-weight-artist')).not.toBeInTheDocument();
     expect(screen.queryByTestId('score-sum')).not.toBeInTheDocument();
   });
+
+  it('leaves a left-out factor out of the sum and uses the engine points', () => {
+    render(
+      <ScoreTiles
+        factors={{
+          artist: { score: 40, weight: 84.6, points: 33.8, explanation: 'A' },
+          distance: {
+            score: 50,
+            weight: 0,
+            points: 0,
+            explanation: 'Set your city to score distance',
+            missing: {
+              kind: 'left_out',
+              message: 'Set your city to score distance',
+              action: 'location',
+            },
+          },
+          price: { score: 50, weight: 15.4, points: 7.7, explanation: 'P' },
+        }}
+        overallScore={41.6}
+      />,
+    );
+    expect(
+      screen.queryByTestId('score-weight-distance'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('score-weight-artist')).toHaveTextContent(
+      '× 84.6% weight = 33.8 pts',
+    );
+    expect(screen.getByTestId('score-sum')).toHaveTextContent(
+      '33.8 + 7.7 ≈ 41.6% match',
+    );
+  });
 });

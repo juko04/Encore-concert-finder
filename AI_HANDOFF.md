@@ -11,6 +11,25 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - **Active Branch:** `feat/festival-groups-affinity-locations` (PR #22, stacked on `fix/ui-discover-auth-v2` / PR #21). Nothing merged.
 - **Current Status:** Integrated and verified locally 2026-11-25 across unit, PostgreSQL integration, production build, Playwright E2E, and headless Chromium live UI checks. Ready for PR #22 CI verification and independent review.
 
+### Latest (2026-11-30, branch `feat/festival-titles-and-saved-prices`, stacked on `feat/demo-speed-and-fixes` / PR #29)
+
+- **Festival titles:** a festival with fewer than six artists was titled by its first artist. Festival kinds are now titled by name, with the lineup underneath (`lib/events/lineup.ts`).
+- **Saved ticket prices:** "Enter ticket price" on shows with no listed price (home, search, calendar, saved, concert page) for signed-in users; see `docs/decisions/index.md`.
+- **Migration NOT applied to the hosted database:** `supabase/migrations/20261130000000_create_user_event_prices.sql`. Until it is applied, price entry stays hidden (loading saved prices fails soft).
+- **Known limits:** database price filters and sorting ignore saved prices; other cards' match scores update on the next page load; a price saved on a collapsed multi-day festival card belongs to its first day.
+- **Verified locally:** `format:check`, `lint`, `typecheck`, `npm test`, `npm run build` PASS; price controls checked in headless Chrome with sample events (signed-out, so a real save was not exercised); `index-flow` and `smoke` Playwright specs PASS with placeholder Supabase settings. Integration tests (including the new access-rule test) run in CI only.
+- **Next action:** independent review; merge PR #29 first; do NOT merge autonomously.
+
+### Latest (2026-11-30, branch `feat/demo-speed-and-fixes`, from `main` after PR #28)
+
+- **Demo fixes (owner-approved plan):** concert page related shows are upcoming only (venue-local today, no cancelled); calendar loads each month on demand (`/api/catalog/calendar`) and its heart/bell work; Saved loads saved ids directly (`/api/catalog/events`) instead of the first 300 shows; saved shows are no longer wiped by the development double-mount; "Picked for you" is the first home row; whole card/list row opens the show; score factors the viewer has not set up are left out (see `docs/decisions/index.md`), with "Set location" / "Set budget" actions; b2b billings split into two artists (`lib/events/back-to-back.ts`); the background Spotify refresh is registered with `after()` for serverless hosts.
+- **Not applied to any database:** run `npx vite-node --config vitest.config.ts scripts/split-back-to-back-artists.ts` (preview), then add `--apply` (hosted databases also need `ENCORE_PROD_PROJECT_REF` and `--allow-production-write`). Existing combined artists keep any preferences saved on them.
+- **Overlap:** PRs #24 and #25 touch some of the same concert page, card and score tile files; expect conflicts.
+- **Navigation speed (no schema, scoring or dependency changes):** `loading.tsx` placeholders for `/` (in the `app/(home)` route group so other routes keep their HTTP redirect and 404 statuses), `/search`, `/calendar`, `/saved`, `/concerts/[id]`, `/profile`, `/preferences`; 30 s client page reuse (`staleTimes.dynamic`); event hydration batches and event-detail/concert-page lookups run concurrently; Spotify top artists are served from the stored snapshot while a shared sync refreshes in the background (only a first-ever sync blocks); middleware refreshes sessions with `getSession()` (pages still verify with `getUser()`); `npm run demo` builds and serves in production mode with the reviews demo on.
+- **Behavior to review:** an unknown concert id now streams the not-found page with HTTP 200 (because of `loading.tsx`); a page revisited within 30 s can show data up to 30 s old.
+- **Verified:** `format:check`, `lint`, `typecheck`, `npm test`, `npm run build` PASS; timings and click-through in headless Chrome against a synthetic Supabase stand-in with 25 ms per request. NOT run: integration tests, Playwright E2E, real database, real sign-in or Spotify.
+- **Next action:** run on the real local database, independent review; do NOT merge autonomously.
+
 ### Latest (2026-11-30, branch `feature/reviews-demo`, from `main` after PR #27)
 
 - **Reviews DEMO preview (sample data only, not a live feature):** `/reviews` hub (venues/artists tabs, option A) links to profile pages `/reviews/venues/[slug]` and `/reviews/artists/[slug]` (option C); `/reviews/journal` is the "My journal" tab (option B; entries added there live only in React state and are labeled "not saved"). A persistent amber DEMO banner sits on every `/reviews` page, and concert pages gain "Sample data" rating chips, "What attendees say", "Know the artist" and "Plan your night" sections when the headliner/venue name matches a fixture (otherwise an honest "No reviews yet" state).

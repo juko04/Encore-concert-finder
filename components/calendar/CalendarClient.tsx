@@ -20,11 +20,18 @@ import {
   downloadIcsFile,
   generateGoogleCalendarUrl,
 } from '@/lib/utils/calendar-export';
-import { resolveCalendarAnchor } from '@/lib/utils/calendar-month';
+import { monthKey, resolveCalendarAnchor } from '@/lib/utils/calendar-month';
 import { formatIndexDate } from '@/components/index/formatters';
+import { UndoToast } from '@/components/index/UndoToast';
+import { useCalendarMonths } from './useCalendarMonths';
 
 export interface CalendarClientProps {
   initialEvents: Array<CanonicalEventSummary | IndexEventItem>;
+  /**
+   * "YYYY-MM" covered by `initialEvents`; other months are fetched when opened (null: even the
+   * first month must be fetched). Omit when `initialEvents` is the complete list.
+   */
+  initialMonth?: string | null;
   isAuthenticated?: boolean;
   referenceDate?: string; // YYYY-MM-DD
 }
@@ -33,14 +40,19 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function CalendarClient({
   initialEvents,
+  initialMonth,
   isAuthenticated = false,
   referenceDate,
 }: CalendarClientProps) {
-  const events = useMemo(
-    () => initialEvents.map(toIndexEventItem),
-    [initialEvents],
-  );
-  const { savedIds } = useWatchlist();
+  const {
+    savedIds,
+    isSaved,
+    hasAlert,
+    toggleSave,
+    toggleAlert,
+    undoStack,
+    undo,
+  } = useWatchlist();
 
   // Initial anchor: explicit referenceDate, else ?month=YYYY-MM, else today.
   // Never anchors on the first event's date.
@@ -58,6 +70,24 @@ export function CalendarClient({
   );
 
   const [savedOnly, setSavedOnly] = useState(false);
+
+  const {
+    months,
+    status: monthStatus,
+    retry,
+  } = useCalendarMonths(monthKey(currentYear, currentMonth), initialMonth);
+
+  // Everything loaded so far (month grids overlap by a few days, so de-duplicate by id).
+  const events = useMemo(() => {
+    const byId = new Map<string, IndexEventItem>();
+    for (const raw of [initialEvents, ...Object.values(months)].flat()) {
+      const item = toIndexEventItem(raw);
+      byId.set(item.id, item);
+    }
+    return Array.from(byId.values()).sort((a, b) =>
+      a.localStartDate.localeCompare(b.localStartDate),
+    );
+  }, [initialEvents, months]);
 
   // Month navigation
   const handlePrevMonth = () => {
@@ -266,6 +296,27 @@ export function CalendarClient({
         </div>
       </div>
 
+      {monthStatus === 'loading' && (
+        <p role="status" className="text-xs font-medium text-zinc-500">
+          Loading shows for {monthName}…
+        </p>
+      )}
+      {monthStatus === 'error' && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 text-xs font-medium text-rose-700"
+        >
+          <span>Could not load shows for {monthName}.</span>
+          <button
+            type="button"
+            onClick={retry}
+            className="rounded-md border border-rose-200 bg-white px-2 py-1 hover:bg-rose-50"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
       {/* Calendar Grid Container */}
       <div className="shadow-xs overflow-hidden rounded-2xl border border-zinc-200/90 bg-white">
         {/* Weekday Row */}
@@ -364,7 +415,9 @@ export function CalendarClient({
             <p className="mt-0.5 text-xs text-zinc-500">
               {selectedDateEvents.length > 0
                 ? `${selectedDateEvents.length} concert${selectedDateEvents.length > 1 ? 's' : ''} scheduled`
-                : 'No concerts scheduled for this date.'}
+                : monthStatus === 'loading'
+                  ? 'Loading shows…'
+                  : 'No concerts scheduled for this date.'}
             </p>
           </div>
 
@@ -379,7 +432,13 @@ export function CalendarClient({
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {selectedDateEvents.map((event) => (
               <div key={event.id} className="flex flex-col">
-                <EventCard event={event} />
+                <EventCard
+                  event={event}
+                  isSaved={isSaved(event.id)}
+                  hasAlert={hasAlert(event.id)}
+                  onToggleSave={toggleSave}
+                  onToggleAlert={toggleAlert}
+                />
                 <div className="mt-2 flex items-center justify-end gap-2 px-1 text-xs">
                   <button
                     type="button"
@@ -421,6 +480,8 @@ export function CalendarClient({
           </div>
         )}
       </section>
+
+      <UndoToast undoStack={undoStack} onUndo={undo} />
     </div>
   );
 }

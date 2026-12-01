@@ -9,6 +9,21 @@
 - Recommendations must be explainable.
 - Price tolerance depends on affinity; there is not one universal ticket-price ceiling.
 - Venue preference/history is a meaningful signal.
+- Missing data in the match score (owner decision, 2026-11-30): when the viewer has not set a home
+  location, or has no ticket budget at all, that factor is left out and the other weights are
+  scaled to 100 (this includes free shows when no budget is set). Data missing for one show (no
+  price, unknown venue location) still counts as the neutral 50 and is labeled "counted as
+  average" rather than shown as a rating.
+- "Picked for you" is the first Discover row whenever the viewer has picks.
+- Festivals (owner request, 2026-11-30): events of kind `festival` / `multi_day_festival` are
+  titled by the festival's name whatever the size of the bill. The lineup is listed underneath as
+  "Featuring …": the viewer's rated artists first (ties by Spotify listening rank), then
+  source-labelled headliners, then source order. No popularity ranking is invented.
+- Viewer-entered ticket prices (owner request, 2026-11-30): a signed-in user may save a USD price
+  for a show that has no listed price. It is private to that user (`user_event_prices`, RLS,
+  deleted with the account), labelled "your price", used in that user's own price score, never
+  written to the shared catalog, and replaced by a source price as soon as one exists. It does not
+  count toward "free" or "under $X" rows or database price filters.
 
 ### Data
 - Multi-source ingestion is core architecture.
@@ -33,6 +48,10 @@
   match is recorded as `event_field_evidence` (`artist_matched_by_unique_name`). An artist may
   hold several external ids per provider; attractions of one listing that share an id collapse
   into one artist (`shared_external_id_in_candidate_collapsed`).
+- Back-to-back billing (owner decision, 2026-11-30): only "b2b" / "b3b" splits a name into
+  separate performers (both keep its billing position); "&", "x" and "and" never do. The title
+  keeps "A b2b B". Shows saved earlier are fixed by `scripts/split-back-to-back-artists.ts`
+  (preview by default).
 - Shows with no artist are created when the source supplies at least one genre; genres that are
   not source-supplied are inferred only from explicit title words or an exact-name Ticketmaster
   lookup and are marked in `events.genres_source`.
