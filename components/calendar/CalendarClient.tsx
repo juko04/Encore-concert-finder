@@ -341,7 +341,7 @@ export function CalendarClient({
                 onClick={() => setSelectedDateStr(cell.dateStr)}
                 className={`focus:outline-hidden relative flex min-h-[72px] flex-col p-2 text-left transition-all duration-150 focus:z-10 sm:min-h-[96px] ${
                   !cell.isCurrentMonth
-                    ? 'bg-zinc-50/50 text-zinc-400'
+                    ? 'bg-zinc-50/50 text-zinc-500'
                     : 'bg-white text-zinc-800 hover:bg-zinc-50/80'
                 } ${
                   isSelected
@@ -386,7 +386,7 @@ export function CalendarClient({
                         </p>
                       ))}
                       {cell.eventsOnDate.length > 2 && (
-                        <p className="text-[9px] text-zinc-400">
+                        <p className="text-[9px] text-zinc-500">
                           +{cell.eventsOnDate.length - 2} more
                         </p>
                       )}
@@ -467,7 +467,7 @@ export function CalendarClient({
             <p className="text-sm font-semibold text-zinc-700">
               No shows on this day
             </p>
-            <p className="mt-1 max-w-sm text-xs text-zinc-400">
+            <p className="mt-1 max-w-sm text-xs text-zinc-500">
               Select another date on the calendar above or explore all upcoming
               shows on the homepage.
             </p>

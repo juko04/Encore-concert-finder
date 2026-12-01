@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
@@ -23,6 +24,8 @@ import {
   isIsoDate,
   resolveCatalogFromDate,
 } from '@/lib/discover/dates';
+
+export const metadata: Metadata = { title: 'Search concerts' };
 
 export const dynamic = 'force-dynamic';
 
@@ -250,7 +253,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               </Link>
             )}
             {nearActive && (
-              <span className="text-zinc-400">
+              <span className="text-zinc-500">
                 Distances are approximate (city to city).
               </span>
             )}

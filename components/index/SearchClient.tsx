@@ -1054,7 +1054,7 @@ export function SearchClient({
             {dateFilter === 'custom' && (
               <div className="mt-2 space-y-2 pt-1">
                 <div>
-                  <span className="text-[10px] text-zinc-400">From:</span>
+                  <span className="text-[10px] text-zinc-500">From:</span>
                   <input
                     type="date"
                     aria-label="From date"
@@ -1064,7 +1064,7 @@ export function SearchClient({
                   />
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400">To:</span>
+                  <span className="text-[10px] text-zinc-500">To:</span>
                   <input
                     type="date"
                     aria-label="To date"

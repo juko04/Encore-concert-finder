@@ -191,11 +191,11 @@ export function Header({
             <div className="flex flex-col">
               <span className="text-base font-semibold leading-none tracking-tight text-zinc-900">
                 ENCORE{' '}
-                <span className="hidden font-light text-zinc-400 sm:inline">
+                <span className="hidden font-light text-zinc-500 sm:inline">
                   {'// INDEX'}
                 </span>
               </span>
-              <span className="mt-0.5 hidden font-mono text-[10px] uppercase tracking-widest text-zinc-400 sm:block">
+              <span className="mt-0.5 hidden font-mono text-[10px] uppercase tracking-widest text-zinc-500 sm:block">
                 Curated Live Music
               </span>
             </div>
@@ -286,7 +286,7 @@ export function Header({
               {accountMenuOpen && (
                 <div className="absolute right-0 mt-2 w-56 origin-top-right rounded-xl border border-zinc-200 bg-white py-1.5 text-xs shadow-lg">
                   <div className="border-b border-zinc-100 px-3 py-2">
-                    <p className="text-[10px] uppercase tracking-wider text-zinc-400">
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">
                       Signed In As
                     </p>
                     <p className="truncate font-medium text-zinc-900">

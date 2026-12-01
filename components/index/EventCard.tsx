@@ -254,7 +254,7 @@ export function EventCard({
           />
 
           {event.title && !isSameBilling(event.title, headlinerName) && (
-            <p className="mt-1 line-clamp-1 text-xs italic text-zinc-400">
+            <p className="mt-1 line-clamp-1 text-xs italic text-zinc-500">
               {event.title}
             </p>
           )}
@@ -277,7 +277,7 @@ export function EventCard({
                 <>
                   {' '}
                   ·{' '}
-                  <span className="text-zinc-400">
+                  <span className="text-zinc-500">
                     {event.city}
                     {event.region ? `, ${event.region}` : ''}
                   </span>
@@ -340,7 +340,7 @@ export function EventCard({
             className={`relative z-10 font-mono text-[11px] transition-colors ${
               isSoldOut
                 ? 'font-semibold text-rose-600 hover:text-rose-800'
-                : 'text-zinc-400 hover:text-zinc-800'
+                : 'text-zinc-500 hover:text-zinc-800'
             }`}
           >
             {isSoldOut

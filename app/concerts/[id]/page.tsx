@@ -1,6 +1,7 @@
 import { loadOwnPrices } from '@/lib/repositories/user-event-price-repository';
 import { applyOwnPrices } from '@/lib/prices/own-price';
-import React from 'react';
+import React, { cache } from 'react';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { loadArtistAffinityResolver } from '@/lib/recommendation/artist-affinity-server';
@@ -33,6 +34,79 @@ interface ConcertDetailPageProps {
   }>;
 }
 
+/**
+ * Looks the show up by id, then by slug (normalized name). Memoized per request so
+ * `generateMetadata` and the page share one lookup.
+ */
+const loadConcertDetail = cache(
+  async (id: string): Promise<CanonicalEventDetail | null> => {
+    const supabase = await createClient();
+    const catalogRepo = new SupabaseCatalogRepository(supabase);
+    try {
+      const byId = await catalogRepo.getEventById(id);
+      if (byId) return byId;
+    } catch {
+      // Invalid UUID syntax or database error; fall through to slug lookup
+    }
+    try {
+      const { data: slugMatch } = await supabase
+        .from('events')
+        .select('id')
+        .eq('normalized_name', id.toLowerCase())
+        .maybeSingle();
+      if (slugMatch?.id) {
+        return await catalogRepo.getEventById(slugMatch.id);
+      }
+    } catch {
+      // Ignore fallback lookup errors
+    }
+    return null;
+  },
+);
+
+/** Tab title and link preview: "Headliner · Venue · Fri, Dec 4". */
+export async function generateMetadata({
+  params,
+}: ConcertDetailPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const event = await loadConcertDetail(id);
+  if (!event) return { title: 'Concert not found' };
+  const headliner =
+    event.artists.find((a) => a.billingPosition === 'headliner')?.name ??
+    event.name;
+  const date = formatMetadataDate(event.localStartDate);
+  const venue = event.venue?.name;
+  const title = [headliner, venue, date].filter(Boolean).join(' · ');
+  const place = [venue, event.venue?.city ?? event.city]
+    .filter(Boolean)
+    .join(', ');
+  const description = place
+    ? `${event.name} at ${place}${date ? ` on ${date}` : ''}. Tickets and details on Encore.`
+    : `${event.name}. Tickets and details on Encore.`;
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      ...(event.imageUrl ? { images: [{ url: event.imageUrl }] } : {}),
+    },
+  };
+}
+
+/** "Fri, Dec 4" from the venue-local calendar date (YYYY-MM-DD); never shifted through UTC. */
+function formatMetadataDate(localDate: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate ?? '');
+  if (!m) return '';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(d);
+}
+
 export default async function ConcertDetailPage({
   params,
 }: ConcertDetailPageProps) {
@@ -42,28 +116,7 @@ export default async function ConcertDetailPage({
   // Started now so the sign-in check overlaps the event lookup.
   const userPromise = getAuthenticatedUser();
 
-  let eventDetail: CanonicalEventDetail | null = null;
-  try {
-    eventDetail = await catalogRepo.getEventById(id);
-  } catch {
-    // Invalid UUID syntax or database error; fall through to slug lookup
-  }
-
-  if (!eventDetail) {
-    try {
-      const { data: slugMatch } = await supabase
-        .from('events')
-        .select('id')
-        .eq('normalized_name', id.toLowerCase())
-        .maybeSingle();
-
-      if (slugMatch?.id) {
-        eventDetail = await catalogRepo.getEventById(slugMatch.id);
-      }
-    } catch {
-      // Ignore fallback lookup errors
-    }
-  }
+  const eventDetail = await loadConcertDetail(id);
 
   if (!eventDetail) {
     notFound();

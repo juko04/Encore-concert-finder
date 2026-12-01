@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import { getAuthenticatedUser } from '@/lib/auth/session';
 import { Header } from '@/components/index/Header';
 import { SavedWatchlistClient } from '@/components/index/SavedWatchlistClient';
+
+export const metadata: Metadata = { title: 'Saved shows' };
 
 export const dynamic = 'force-dynamic';
 

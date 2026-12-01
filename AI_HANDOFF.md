@@ -17,7 +17,8 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - Audit: `docs/project/demo-readiness-audit-2026-12-01.md` (status table at the end).
 - Changes: per-request `cache()` on `getAuthenticatedUser`; match-score price explanations use `formatOwnPrice` ($55.30, not $55.3); light theme colour/manifest/body background; search box and custom date inputs labelled; nested `<main>` on /search replaced by a labelled section.
 - Verified: format, lint, typecheck PASS; `npm test` 150 files / 1,744 tests PASS; build PASS; axe on locally built /search: only colour-contrast remains (A1, not in this batch). Not run: `test:e2e`, `test:integration` (no local Supabase in this environment).
-- Next action: owner review of the branch; do NOT merge autonomously.
+- Group 3 (same branch, PR #31): colour contrast on light pages (A1), branded 404/error pages (U7), page titles + Open Graph (U6), guest match-score prompt and hidden empty age policy on concert pages (U4). Verified: format, lint, typecheck PASS; `npm test` 150 files / 1,748 tests PASS; build PASS; axe clean on locally built main pages; `/no-such-page` returns 404 with the branded page.
+- Next action: owner review of PR #31; do NOT merge autonomously.
 
 ### Latest (2026-12-01, PR #24 merged; PR #25 `feat/ux-polish` merged with `main`)
 

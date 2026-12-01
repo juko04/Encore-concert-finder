@@ -116,7 +116,7 @@ export function Select({
               {options.map((option) =>
                 isGroup(option) ? (
                   <BaseSelect.Group key={`group:${option.label}`}>
-                    <BaseSelect.GroupLabel className="sticky top-0 z-[1] bg-white px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    <BaseSelect.GroupLabel className="sticky top-0 z-[1] bg-white px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                       {option.label}
                     </BaseSelect.GroupLabel>
                     {option.options.map(renderItem)}

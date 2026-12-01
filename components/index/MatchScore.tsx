@@ -235,7 +235,7 @@ export function MatchScore({
                     <p className="mt-0.5 pl-3.5 text-[11px] leading-snug text-zinc-500">
                       {row.explanation}
                       {row.weight !== null && (
-                        <span className="text-zinc-400">
+                        <span className="text-zinc-500">
                           {' '}
                           · {row.score}/100 × {row.weight}%
                         </span>

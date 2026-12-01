@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import { getAuthenticatedUser } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
@@ -10,6 +11,8 @@ import { getViewerTimeZone } from '@/lib/location/server';
 import { deriveLocalDateFromInstant } from '@/lib/domain/value-objects';
 import { monthKey, parseMonthParam } from '@/lib/utils/calendar-month';
 import type { CanonicalEventSummary } from '@/lib/domain/catalog';
+
+export const metadata: Metadata = { title: 'Calendar' };
 
 export const dynamic = 'force-dynamic';
 

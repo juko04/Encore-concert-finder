@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
 import { getAuthenticatedUser } from '@/lib/auth/session';
@@ -10,6 +11,8 @@ import {
   type InitialPreferences,
 } from '@/components/preferences/PreferencesForm';
 import { SlidersIcon } from '@/components/index/icons';
+
+export const metadata: Metadata = { title: 'Preferences' };
 
 export const dynamic = 'force-dynamic';
 

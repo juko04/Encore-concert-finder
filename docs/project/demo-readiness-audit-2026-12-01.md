@@ -63,7 +63,10 @@ data size and can wait.
 | U1 | **Prices print unformatted**: `$55.3`, `$24.02`, `$14.13`; ranges as `$24.02–$89.5`; free shows as `Free ($0)`. 249 upcoming shows have prices with cents. | In `formatIndexPrice` (`components/index/formatters.ts`) format amounts with `Intl.NumberFormat` (whole dollars when the amount is whole, otherwise 2 decimals, or round to whole dollars for cards). Show `Free`. | 30 min + tests |
 | U2 | **"Mixed" is the most common genre badge** on the homepage (18 cards). Causes: artist sub-genres become a second label (Oliver Hazard: `Folk` + `Alternative Folk`; Soccer Mommy: `Alternative` + `Indie Pop`) and Ticketmaster's placeholder `Rock` + `Pop` on unclassified artists (Pig Destroyer, Black Breath). | In `lib/genres/catalog-genres.ts`, for small bills use the event genre, then the headliner's first genre, before falling back to "Mixed". Treat the exact `Rock`+`Pop` pair as unknown. | 1 hr + tests |
 | U3 | City picker in the header is an **empty pill** until JavaScript loads (label is `' '` before mount). | Render "Set your city" as the pre-mount label, then switch to `Near: …` after mount. | 10 min |
-| U4 | Concert page shows developer-style details: `Timezone: America/Denver`, `Coordinates: 39.7533, -104.9925`, `Age policy: Not listed`. Signed out, the left column has a large empty area under the title. | Hide coordinates, the timezone line (or show only when it differs from the viewer's), and "Not listed" age policy. Show a short "Sign in to see your match score" panel in the empty area. | 30 min |
+| U4 | Done: coordinates and timezone rows removed in PR #25; signed-out visitors now see a "Sign in to see your match" panel instead of empty space, and "Age policy: Not listed" is hidden |
+| U6 | Done: title template (`%s · Encore`), titles on search, calendar, saved, preferences, taste and sign-in; concert tabs read "Headliner · Venue · Fri, Dec 4"; Open Graph site defaults and per-concert preview text/image |
+| U7 | Done: branded `app/not-found.tsx` (unknown routes return HTTP 404) and `app/error.tsx` with retry. A missing concert still returns HTTP 200 because its loading screen streams first (unchanged from `main`) |
+| A1 | Done on light pages: text-sized `text-zinc-400` → `text-zinc-500` (`zinc-600` on grey chips), including calendar out-of-month days; icons and dark `/discover` and `/hub` unchanged. axe shows no violations on locally built `/`, `/search`, `/calendar`, `/saved`, `/login`, `/preferences` and the 404 page (without catalog data) |
 | U5 | Search results grid: each card is very tall (16:9 image across half the content width), so only 2 results show above the fold at 1366px. "Check ticket prices" is in a monospace font. | 3 columns at `xl`, or a shorter image (`aspect-[2/1]`); use the normal font for the price line. | 20 min |
 | U6 | Every tab is titled "Encore — Concert Finder". No Open Graph tags, so a shared demo link shows a bare preview. | `generateMetadata` on `/concerts/[id]` (headliner · venue · date) and titles on search/calendar/saved; `openGraph` in the root layout. | 30 min |
 | U7 | No `not-found.tsx` / `error.tsx`, so a bad link shows Next's default black-and-white 404. | Add branded `app/not-found.tsx` and `app/error.tsx` using the header and a "Back to concerts" link. | 20 min |
@@ -87,7 +90,7 @@ data size and can wait.
 
 | Item | Status |
 |---|---|
-| P0 #1 | Demo URL fixed to `-xz6o`; duplicate project deletion pending owner confirmation in Vercel |
+| P0 #1 | Done: demo URL is `-xz6o`; the duplicate Vercel project was deleted by the owner |
 | U1 | Card prices fixed in PR #25; match-score explanations ("Tickets from $55.3") fixed on `claude/brave-mccarthy-rckxia` |
 | U2 | Fixed in PR #25 (badges name up to two genres instead of "Mixed") |
 | U3 | Fixed in PR #25 (server-resolved label before mount) |
