@@ -106,7 +106,7 @@ export function AudioPreviewPlayer({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 font-mono text-xs text-zinc-400">
+        <div className="flex items-center gap-1.5 font-mono text-xs text-zinc-500">
           <Volume2Icon className="h-3.5 w-3.5" />
           <span>30s Sample</span>
         </div>
@@ -134,7 +134,7 @@ export function AudioPreviewPlayer({
               {track.title}
             </p>
             {track.duration && (
-              <span className="ml-2 font-mono text-xs tabular-nums text-zinc-400">
+              <span className="ml-2 font-mono text-xs tabular-nums text-zinc-500">
                 {track.duration}
               </span>
             )}

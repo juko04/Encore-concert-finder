@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import { LoginForm } from '@/components/auth/LoginForm';
 import { Header } from '@/components/index/Header';
 import { sanitizeRedirectPath } from '@/lib/auth/redirect';
+
+export const metadata: Metadata = { title: 'Sign in' };
 
 export const dynamic = 'force-dynamic';
 

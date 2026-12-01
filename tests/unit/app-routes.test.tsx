@@ -101,7 +101,11 @@ vi.mock('@/lib/recommendation/engine', () => ({
 }));
 
 import HomePage from '@/app/(home)/page';
-import ConcertDetailPage from '@/app/concerts/[id]/page';
+import ConcertDetailPage, {
+  generateMetadata as concertMetadata,
+} from '@/app/concerts/[id]/page';
+import NotFound from '@/app/not-found';
+import { ViewerProvider } from '@/components/auth/ViewerContext';
 import SearchPage from '@/app/search/page';
 import SavedPage from '@/app/saved/page';
 import { GET as searchApiHandler } from '@/app/api/catalog/search/route';
@@ -317,6 +321,49 @@ describe('App Router Catalog Integration Routes', () => {
       expect(mockNotFound).toHaveBeenCalled();
     });
 
+    it('titles the tab with headliner, venue and venue-local date', async () => {
+      mockGetEventById.mockResolvedValueOnce(sampleEventDetail);
+
+      const meta = await concertMetadata({
+        params: Promise.resolve({ id: 'event-101' }),
+      });
+
+      expect(String(meta.title)).toContain('Red Rocks Amphitheatre');
+      expect(String(meta.title)).toContain('Sat, Aug 15');
+      expect(meta.openGraph?.title).toBe(meta.title);
+    });
+
+    it('titles a missing concert as not found', async () => {
+      mockGetEventById.mockResolvedValueOnce(null);
+
+      const meta = await concertMetadata({
+        params: Promise.resolve({ id: 'non-existent-uuid' }),
+      });
+
+      expect(meta.title).toBe('Concert not found');
+    });
+
+    it('offers guests a sign-in prompt for the match score and hides an unknown age policy', async () => {
+      mockGetAuthenticatedUser.mockResolvedValueOnce(null);
+      mockGetEventById.mockResolvedValueOnce({
+        ...sampleEventDetail,
+        ageRestriction: null,
+      });
+
+      const jsx = await ConcertDetailPage({
+        params: Promise.resolve({ id: 'event-101' }),
+      });
+      render(<ViewerProvider isAuthenticated={false}>{jsx}</ViewerProvider>);
+
+      const link = screen.getByRole('link', {
+        name: 'Sign in to see your match',
+      });
+      expect(link.getAttribute('href')).toContain(
+        encodeURIComponent('/concerts/event-101'),
+      );
+      expect(screen.queryByText(/Age policy/i)).not.toBeInTheDocument();
+    });
+
     it('renders concert details for a valid event ID', async () => {
       mockGetEventById.mockResolvedValueOnce(sampleEventDetail);
 
@@ -518,6 +565,21 @@ describe('App Router Catalog Integration Routes', () => {
 
       expect(res.status).toBe(500);
       expect(data.error).toBe('Connection failure');
+    });
+  });
+
+  describe('Branded 404 (app/not-found.tsx)', () => {
+    it('keeps the header and offers a way back to concerts', async () => {
+      mockGetAuthenticatedUser.mockResolvedValueOnce(null);
+
+      render(await NotFound());
+
+      expect(
+        screen.getByRole('heading', { name: /couldn.t find that page/i }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Back to concerts' }),
+      ).toHaveAttribute('href', '/');
     });
   });
 });

@@ -6,6 +6,7 @@
  * Invariant: Never claims uncalibrated probability or statistical certainty.
  */
 
+import { formatOwnPrice } from '@/lib/prices/own-price';
 import { describeGenreMatch } from './genre';
 import type { FactorScore, GenreMatchInfo, MatchedArtistInfo } from './types';
 
@@ -90,11 +91,11 @@ export function buildRecommendationExplanation(input: ExplainerInput): string {
       parts.push('Free event');
     } else if (price !== undefined && price !== null) {
       if (input.priceFactor.score >= 75) {
-        parts.push(`Under budget ($${price})`);
+        parts.push(`Under budget (${formatOwnPrice(price)})`);
       } else if (input.priceFactor.score >= 40) {
-        parts.push(`Tickets from $${price}`);
+        parts.push(`Tickets from ${formatOwnPrice(price)}`);
       } else {
-        parts.push(`Above budget ($${price})`);
+        parts.push(`Above budget (${formatOwnPrice(price)})`);
       }
     }
   } else if (!input.priceFactor.exclusion) {

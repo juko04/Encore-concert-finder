@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
 import { getAuthenticatedUser } from '@/lib/auth/session';
@@ -14,6 +15,8 @@ import {
 import { Header } from '@/components/index/Header';
 import { signOutAction } from '@/app/login/actions';
 import type { UserArtistPreference } from '@/lib/domain/user-preference';
+
+export const metadata: Metadata = { title: 'Your taste' };
 
 export const revalidate = 0; // Dynamic server rendering for user-scoped data
 

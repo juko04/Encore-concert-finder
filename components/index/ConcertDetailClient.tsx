@@ -16,6 +16,7 @@ import type { VenueLink } from '@/lib/events/venue-link';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GuestGate } from '@/components/auth/GuestGate';
+import { useViewer } from '@/components/auth/ViewerContext';
 import { MatchScore } from './MatchScore';
 import type { IndexEventItem } from './types';
 import { toIndexEventItem } from './types';
@@ -104,6 +105,7 @@ export function ConcertDetailClient({
 
   const [preferences, setPreferences] = useState(initialPreferences);
   const router = useRouter();
+  const { isAuthenticated } = useViewer();
   const knownPrice = formatIndexPrice(
     event.minPrice,
     event.maxPrice,
@@ -351,20 +353,43 @@ export function ConcertDetailClient({
                         onSaved={() => router.refresh()}
                       />
                     </div>
-                    <div className="text-[13px] text-zinc-500">
-                      Age policy: {event.ageRestriction || 'Not listed'}
-                    </div>
+                    {event.ageRestriction && (
+                      <div className="text-[13px] text-zinc-500">
+                        Age policy: {event.ageRestriction}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
-            {event.personalScore?.factors && (
+            {event.personalScore?.factors ? (
               <ScoreTiles
                 factors={event.personalScore.factors}
                 overallScore={isPersonalized ? score : null}
                 isSuppressed={isDisliked}
               />
+            ) : (
+              !isAuthenticated && (
+                <div
+                  data-testid="guest-match-prompt"
+                  className="mt-8 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-5"
+                >
+                  <p className="text-sm font-semibold text-zinc-900">
+                    How well does this show fit you?
+                  </p>
+                  <p className="mt-1 text-sm text-zinc-600">
+                    Sign in to see a match score based on the artists you like,
+                    your budget and how far you&apos;d travel.
+                  </p>
+                  <Link
+                    href={`/login?redirectTo=${encodeURIComponent(`/concerts/${event.id}`)}`}
+                    className="mt-3 inline-flex rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-zinc-700"
+                  >
+                    Sign in to see your match
+                  </Link>
+                </div>
+              )
             )}
           </div>
 
@@ -565,7 +590,7 @@ export function ConcertDetailClient({
             {/* Audio: legacy track preview if supplied, otherwise a Spotify listen for the headliner */}
             {event.spotifyPreviewTrack ? (
               <div className="space-y-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                   Audio Sample
                 </h2>
                 <AudioPreviewPlayer
@@ -683,7 +708,7 @@ export function ConcertDetailClient({
                       )}
                     </div>
                     {partners && (
-                      <p className="mt-0.5 text-xs text-zinc-400">
+                      <p className="mt-0.5 text-xs text-zinc-500">
                         {`Playing back to back with ${partners.join(' and ')}`}
                       </p>
                     )}

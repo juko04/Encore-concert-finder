@@ -980,6 +980,7 @@ export function SearchClient({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search concerts"
           placeholder="Search by artist, headliner, venue, city, or genre..."
           className="shadow-2xs focus:outline-hidden w-full rounded-2xl border border-zinc-200 bg-white py-3.5 pl-12 pr-10 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-zinc-900"
         />
@@ -1053,18 +1054,20 @@ export function SearchClient({
             {dateFilter === 'custom' && (
               <div className="mt-2 space-y-2 pt-1">
                 <div>
-                  <span className="text-[10px] text-zinc-400">From:</span>
+                  <span className="text-[10px] text-zinc-500">From:</span>
                   <input
                     type="date"
+                    aria-label="From date"
                     value={customStartDate}
                     onChange={(e) => setCustomStartDate(e.target.value)}
                     className="w-full rounded border border-zinc-200 px-2 py-1 text-xs"
                   />
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400">To:</span>
+                  <span className="text-[10px] text-zinc-500">To:</span>
                   <input
                     type="date"
+                    aria-label="To date"
                     value={customEndDate}
                     onChange={(e) => setCustomEndDate(e.target.value)}
                     className="w-full rounded border border-zinc-200 px-2 py-1 text-xs"
@@ -1211,7 +1214,10 @@ export function SearchClient({
         </aside>
 
         {/* Results Column */}
-        <main className="space-y-4 md:col-span-3">
+        <section
+          aria-label="Search results"
+          className="space-y-4 md:col-span-3"
+        >
           {searchError && (
             <div
               className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800"
@@ -1388,7 +1394,7 @@ export function SearchClient({
               </button>
             </div>
           )}
-        </main>
+        </section>
       </div>
 
       {/* Undo Toast */}

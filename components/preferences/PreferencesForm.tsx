@@ -106,7 +106,7 @@ function PriceField({
       </label>
       <p className="mt-0.5 text-xs text-zinc-500">{help}</p>
       <div className="relative mt-2">
-        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-zinc-400">
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-zinc-500">
           $
         </span>
         <input
@@ -254,7 +254,7 @@ export function PreferencesForm({ initial, homeLabel }: PreferencesFormProps) {
                 onChange={(e) => setRadius(e.target.value)}
                 className="w-28 rounded-xl border border-zinc-200 bg-white py-1.5 pl-3 pr-9 text-sm text-zinc-900 focus:border-zinc-400 focus:outline-none"
               />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-zinc-400">
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-zinc-500">
                 mi
               </span>
             </div>
@@ -340,7 +340,7 @@ export function PreferencesForm({ initial, homeLabel }: PreferencesFormProps) {
                 <span className="mt-0.5 block text-xs text-zinc-500">
                   {p.blurb}
                 </span>
-                <span className="mt-2 block font-mono text-[11px] text-zinc-400">
+                <span className="mt-2 block font-mono text-[11px] text-zinc-500">
                   Artist {PRESET_WEIGHTS[p.id].artist} · Distance{' '}
                   {PRESET_WEIGHTS[p.id].distance} · Price{' '}
                   {PRESET_WEIGHTS[p.id].price}

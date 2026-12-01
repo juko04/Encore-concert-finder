@@ -243,7 +243,7 @@ export function LocationPicker({ variant = 'desktop' }: LocationPickerProps) {
           <span className="max-w-[9rem] truncate">
             {shownLabel && (
               <span
-                className={`text-zinc-400 ${variant === 'desktop' ? 'hidden sm:inline' : ''}`}
+                className={`text-zinc-500 ${variant === 'desktop' ? 'hidden sm:inline' : ''}`}
               >
                 Near{' '}
               </span>
@@ -310,7 +310,7 @@ export function LocationPicker({ variant = 'desktop' }: LocationPickerProps) {
                   }`}
                 >
                   <span>{c.name}</span>
-                  <span className="text-zinc-400">{c.state}</span>
+                  <span className="text-zinc-500">{c.state}</span>
                 </button>
               </li>
             ))}

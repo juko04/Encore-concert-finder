@@ -237,7 +237,7 @@ export function SpotifyTastePreview({
                     className="w-14 shrink-0 text-right font-mono text-xs font-bold leading-tight text-zinc-700"
                   >
                     #{artist.rank}
-                    <span className="block text-[10px] font-medium text-zinc-400">
+                    <span className="block text-[10px] font-medium text-zinc-500">
                       of {MAX_RANK}
                     </span>
                   </span>
@@ -324,12 +324,12 @@ export function SpotifyTastePreview({
                               {label}{' '}
                               <strong
                                 className={
-                                  r ? 'text-zinc-800' : 'text-zinc-400'
+                                  r ? 'text-zinc-800' : 'text-zinc-500'
                                 }
                               >
                                 {r ? `#${r}` : '—'}
                               </strong>
-                              <span className="text-zinc-400">/{MAX_RANK}</span>
+                              <span className="text-zinc-500">/{MAX_RANK}</span>
                             </span>
                           );
                         })}

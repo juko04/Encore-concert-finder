@@ -131,7 +131,7 @@ export function SavedWatchlistClient({
       {/* Storage Information Banner */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="shadow-xs rounded-2xl border border-zinc-200/90 bg-white p-4">
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
             Saved Shows
           </span>
           <div className="mt-1 flex items-baseline gap-2">
@@ -143,7 +143,7 @@ export function SavedWatchlistClient({
         </div>
 
         <div className="shadow-xs rounded-2xl border border-zinc-200/90 bg-white p-4">
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
             Alert Bookmarks
           </span>
           <div className="mt-1 flex items-baseline gap-2">
@@ -155,14 +155,14 @@ export function SavedWatchlistClient({
         </div>
 
         <div className="shadow-xs rounded-2xl border border-zinc-200/90 bg-white p-4">
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
             Storage Scope
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-sm font-semibold text-zinc-800">
               Local Browser
             </span>
-            <span className="text-xs text-zinc-400">(This device only)</span>
+            <span className="text-xs text-zinc-500">(This device only)</span>
           </div>
         </div>
       </div>

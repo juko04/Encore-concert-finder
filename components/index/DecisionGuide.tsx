@@ -26,7 +26,7 @@ function Bullet({
       <span>
         {bullet.text}
         {label && (
-          <span className="ml-1.5 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+          <span className="ml-1.5 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
             {label}
           </span>
         )}
