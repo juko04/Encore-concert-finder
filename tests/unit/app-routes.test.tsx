@@ -333,6 +333,23 @@ describe('App Router Catalog Integration Routes', () => {
       expect(meta.openGraph?.title).toBe(meta.title);
     });
 
+    it('titles an unbilled show by its first act, not the raw ticket title', async () => {
+      mockGetEventById.mockResolvedValueOnce({
+        ...sampleEventDetail,
+        name: "Indie 102.3 presents: Wishy - Nature's Pill Tour",
+        artists: [
+          { id: 'a1', name: 'Wishy', billingPosition: 'unknown' },
+          { id: 'a2', name: 'The Umbrellas', billingPosition: 'unknown' },
+        ],
+      });
+
+      const meta = await concertMetadata({
+        params: Promise.resolve({ id: 'event-101' }),
+      });
+
+      expect(String(meta.title)).toMatch(/^Wishy · Red Rocks Amphitheatre/);
+    });
+
     it('titles a missing concert as not found', async () => {
       mockGetEventById.mockResolvedValueOnce(null);
 
@@ -362,6 +379,7 @@ describe('App Router Catalog Integration Routes', () => {
         encodeURIComponent('/concerts/event-101'),
       );
       expect(screen.queryByText(/Age policy/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Timezone:/i)).not.toBeInTheDocument();
     });
 
     it('renders concert details for a valid event ID', async () => {

@@ -12,6 +12,11 @@ export interface GuestGateProps {
   /** Horizontal alignment of the pop-out relative to the control. */
   align?: 'center' | 'start' | 'end';
   className?: string;
+  /**
+   * Accessible name of the greyed-out control. The wrapped control is inert, so its own text is
+   * not exposed; defaults to the control's visible text, falling back to the message.
+   */
+  label?: string;
 }
 
 /**
@@ -26,6 +31,7 @@ export function GuestGate({
   placement = 'top',
   align = 'center',
   className = '',
+  label,
 }: GuestGateProps) {
   const { isAuthenticated } = useViewer();
   const [open, setOpen] = useState(false);
@@ -55,6 +61,7 @@ export function GuestGate({
       role="button"
       tabIndex={0}
       aria-disabled="true"
+      aria-label={label ?? (textOf(children) || message)}
       aria-describedby={tipId}
       className={`group/gate relative inline-flex cursor-not-allowed outline-none ${className}`}
       onClick={(e) => {
@@ -105,4 +112,21 @@ export function GuestGate({
       </span>
     </span>
   );
+}
+
+/** Visible text of a React subtree (strings and numbers only), for the gate's accessible name. */
+function textOf(node: React.ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean')
+    return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node))
+    return node.map(textOf).filter(Boolean).join(' ').trim();
+  if (
+    React.isValidElement<{ children?: React.ReactNode; 'aria-label'?: string }>(
+      node,
+    )
+  ) {
+    return node.props['aria-label'] || textOf(node.props.children);
+  }
+  return '';
 }
