@@ -1,3 +1,4 @@
+import { applyOwnPrices, type OwnPrices } from '@/lib/prices/own-price';
 import type { CanonicalEventSummary } from '@/lib/domain/catalog';
 import type { ICatalogRepository } from '@/lib/repositories/interfaces';
 import type { EventListFilters } from '@/lib/repositories/interfaces';
@@ -129,6 +130,8 @@ export async function getDiscoverHomeData(options: {
   homeRadiusMiles?: number | null;
   /** Marks artists the signed-in user likes on every row's lineup (see artist-affinity). */
   artistAffinity?: ArtistAffinityResolver | Promise<ArtistAffinityResolver>;
+  /** The viewer's saved ticket prices, shown on shows with no listed price. */
+  ownPrices?: OwnPrices | null | Promise<OwnPrices | null>;
   /** Viewer IANA timezone for "today" / weekend windows (cookie -> home city -> UTC). */
   timeZone?: string;
 }): Promise<DiscoverHomeData> {
@@ -483,6 +486,14 @@ export async function getDiscoverHomeData(options: {
   if (affinity) {
     for (const row of rows) {
       row.events = annotateEventsWithArtistAffinity(row.events, affinity);
+    }
+  }
+
+  // Applied after the rows are chosen, so "free" and "under $X" rows stay source prices only.
+  const ownPrices = await options.ownPrices;
+  if (ownPrices) {
+    for (const row of rows) {
+      row.events = applyOwnPrices(row.events, ownPrices);
     }
   }
 

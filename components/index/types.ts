@@ -1,3 +1,4 @@
+import type { PriceEntry } from '@/lib/prices/own-price';
 import type {
   CanonicalEventSummary,
   BillingPosition,
@@ -90,6 +91,8 @@ export interface IndexEventItem {
   eventKind?: EventKind;
   inventoryStatus: IndexInventoryStatus;
   minPrice?: number | null;
+  /** Signed-in viewer's own price entry (shows with no listed price only). */
+  priceEntry?: PriceEntry;
   maxPrice?: number | null;
   currency?: string | null;
   ticketUrl?: string | null;
@@ -293,6 +296,7 @@ function mapCanonicalToIndexBase(
     eventKind: canonical.eventKind,
     inventoryStatus,
     minPrice: canonical.minPrice,
+    priceEntry: canonical.priceEntry,
     maxPrice: canonical.maxPrice,
     currency: canonical.currency,
     ticketUrl: canonical.ticketUrl,

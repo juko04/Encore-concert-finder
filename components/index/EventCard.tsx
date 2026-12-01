@@ -1,5 +1,6 @@
 'use client';
 
+import { TicketPrice } from '@/components/prices/TicketPrice';
 import { BillingName } from '@/components/index/BillingName';
 import { isSameBilling } from '@/lib/events/back-to-back';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
@@ -9,7 +10,6 @@ import Link from 'next/link';
 import type { IndexEventItem } from './types';
 import {
   formatIndexEventDate,
-  formatIndexPrice,
   getVerifiedAvailabilityBadge,
   hasRealMatchScore,
   formatMatchScoreLabel,
@@ -263,7 +263,7 @@ export function EventCard({
           <SupportActsLine
             acts={supportActs}
             prefix={isFestivalKind(event.eventKind) ? 'Featuring' : 'with'}
-            className="mt-0.5 line-clamp-1 text-xs text-zinc-500"
+            className={`mt-0.5 text-xs text-zinc-500 ${isFestivalKind(event.eventKind) ? 'line-clamp-2' : 'line-clamp-1'}`}
           />
 
           {event.title && !isSameBilling(event.title, headlinerName) && (
@@ -300,15 +300,10 @@ export function EventCard({
           </div>
 
           <div className="flex items-center justify-between pt-1">
-            <span className="font-mono text-sm font-semibold tabular-nums text-zinc-900">
-              {formatIndexPrice(
-                event.minPrice,
-                event.maxPrice,
-                event.currency,
-                event.eventKind,
-                event.ticketUrl,
-              )}
-            </span>
+            <TicketPrice
+              event={{ ...event, headlinerName }}
+              className="font-mono text-sm font-semibold tabular-nums text-zinc-900"
+            />
 
             {event.ageRestriction &&
               event.ageRestriction.toLowerCase() !== 'all ages' && (

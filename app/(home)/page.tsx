@@ -1,3 +1,4 @@
+import { loadOwnPrices } from '@/lib/repositories/user-event-price-repository';
 import React from 'react';
 import Link from 'next/link';
 import { getAuthenticatedUser } from '@/lib/auth/session';
@@ -43,7 +44,8 @@ export default async function HomePage() {
       homeLocation,
       homeRadiusMiles,
       timeZone,
-      // Not awaited here: it loads while the rows are being queried.
+      // Not awaited here: these load while the rows are being queried.
+      ownPrices: loadOwnPrices(user?.id, supabase),
       artistAffinity: loadArtistAffinityResolver(
         user?.id,
         supabase,

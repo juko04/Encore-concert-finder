@@ -1,3 +1,5 @@
+import { loadOwnPrices } from '@/lib/repositories/user-event-price-repository';
+import { applyOwnPrices } from '@/lib/prices/own-price';
 import React from 'react';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -203,8 +205,12 @@ export default async function ConcertDetailPage({
   };
 
   const user = await userPromise;
-  const home = await getHomeLocation(user?.id).catch(() => null);
-  let displayEvent: CanonicalEventSummary | ScoredEvent = summary;
+  const [home, ownPrices] = await Promise.all([
+    getHomeLocation(user?.id).catch(() => null),
+    loadOwnPrices(user?.id, supabase),
+  ]);
+  const [pricedSummary] = applyOwnPrices([summary], ownPrices);
+  let displayEvent: CanonicalEventSummary | ScoredEvent = pricedSummary;
   let affinityResolver: Awaited<
     ReturnType<typeof loadArtistAffinityResolver>
   > | null = null;
@@ -216,7 +222,7 @@ export default async function ConcertDetailPage({
       const [scored, resolver] = await Promise.all([
         scoreEventForUser({
           userId: user.id,
-          event: summary,
+          event: pricedSummary,
           client: supabase,
           locationOverride: home ? { lat: home.lat, lng: home.lng } : undefined,
         }),
@@ -252,6 +258,8 @@ export default async function ConcertDetailPage({
       affinityResolver,
     );
   }
+
+  relatedEvents = applyOwnPrices(relatedEvents, ownPrices);
 
   return (
     <div className="min-h-screen bg-[#fafaf9] text-zinc-900">

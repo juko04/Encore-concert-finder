@@ -1,5 +1,6 @@
 'use client';
 
+import { TicketPrice } from '@/components/prices/TicketPrice';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
 import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
 import { sortArtistsByAffinity } from '@/lib/recommendation/artist-affinity';
@@ -12,6 +13,7 @@ import {
 import { eventGenreList } from '@/lib/genres/catalog-genres';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { IndexEventItem } from './types';
 import { toIndexEventItem } from './types';
 import type { CanonicalEventSummary } from '@/lib/domain/catalog';
@@ -19,7 +21,6 @@ import type { ScoredEvent } from '@/lib/recommendation/types';
 import {
   formatIndexEventDate,
   formatFestivalRange,
-  formatIndexPrice,
   getVerifiedAvailabilityBadge,
   hasRealMatchScore,
 } from './formatters';
@@ -97,6 +98,7 @@ export function ConcertDetailClient({
     useWatchlist();
 
   const [preferences, setPreferences] = useState(initialPreferences);
+  const router = useRouter();
 
   const isPersonalized = hasRealMatchScore(event.personalScore);
   const score = event.personalScore?.score ?? 50;
@@ -328,14 +330,12 @@ export function ConcertDetailClient({
                 <div className="flex items-center gap-3">
                   <TicketIcon className="h-6 w-6 shrink-0 text-zinc-900" />
                   <div>
-                    <div className="text-[19px] font-extrabold tabular-nums leading-tight text-zinc-900">
-                      {formatIndexPrice(
-                        event.minPrice,
-                        event.maxPrice,
-                        event.currency,
-                        event.eventKind,
-                        event.ticketUrl,
-                      )}
+                    <div className="leading-tight">
+                      <TicketPrice
+                        event={{ ...event, headlinerName }}
+                        className="text-[19px] font-extrabold tabular-nums text-zinc-900"
+                        onSaved={() => router.refresh()}
+                      />
                     </div>
                     <div className="text-[13px] text-zinc-500">
                       Age policy: {event.ageRestriction || 'Not listed'}

@@ -1,5 +1,6 @@
 'use client';
 
+import { TicketPrice } from '@/components/prices/TicketPrice';
 import { BillingName } from '@/components/index/BillingName';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
 import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
@@ -8,7 +9,6 @@ import Link from 'next/link';
 import type { IndexEventItem } from './types';
 import {
   formatIndexEventDate,
-  formatIndexPrice,
   getVerifiedAvailabilityBadge,
   hasRealMatchScore,
 } from './formatters';
@@ -137,15 +137,10 @@ export function EventListItem({
       {/* Right Column: Price + Action Buttons */}
       <div className="flex shrink-0 items-center justify-between gap-4 pl-12 sm:justify-end sm:pl-0">
         <div className="text-right">
-          <div className="font-mono text-sm font-semibold tabular-nums text-zinc-900">
-            {formatIndexPrice(
-              event.minPrice,
-              event.maxPrice,
-              event.currency,
-              event.eventKind,
-              event.ticketUrl,
-            )}
-          </div>
+          <TicketPrice
+            event={{ ...event, headlinerName }}
+            className="font-mono text-sm font-semibold tabular-nums text-zinc-900"
+          />
           {event.ageRestriction &&
             event.ageRestriction.toLowerCase() !== 'all ages' && (
               <div className="font-mono text-[10px] text-zinc-500">

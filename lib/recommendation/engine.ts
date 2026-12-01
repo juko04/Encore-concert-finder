@@ -193,6 +193,10 @@ export function scoreEvent(
   const priceScore = clampScore(priceResult.factorScore.score, 50);
   const scoredPriceFactor: FactorScore = {
     ...priceResult.factorScore,
+    explanation:
+      event.priceEntry?.saved != null
+        ? `${priceResult.factorScore.explanation} · based on the price you entered`
+        : priceResult.factorScore.explanation,
     score: priceScore,
     weight: weights.price,
     weightedContribution: computeWeightedContribution(

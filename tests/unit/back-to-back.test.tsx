@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   expandBackToBack,
   findBackToBackSets,
@@ -16,6 +16,10 @@ import { CanonicalizationCoordinator } from '@/lib/entity-resolution/canonicaliz
 import { MemoryCatalogRepository } from '@/lib/repositories/memory-repositories';
 import { loadFixtures } from '../fixtures/fixture-helper';
 import type { CanonicalEventSummary } from '@/lib/domain/catalog';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
 
 afterEach(cleanup);
 
