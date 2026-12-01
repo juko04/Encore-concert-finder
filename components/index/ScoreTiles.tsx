@@ -55,17 +55,41 @@ export function factorTitle(factorName: string): string {
   return `${factorName.charAt(0).toUpperCase()}${factorName.slice(1)} Fit`;
 }
 
+function formatPoints(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+/**
+ * Points a factor adds to the match %: the engine's weighted contribution when known,
+ * otherwise score x weight% rounded like the engine. Null without a weight.
+ */
+export function factorPoints(factor: IndexFactorDetail): number | null {
+  if (typeof factor.points === 'number' && Number.isFinite(factor.points)) {
+    return factor.points;
+  }
+  if (typeof factor.weight !== 'number' || !Number.isFinite(factor.weight)) {
+    return null;
+  }
+  return Math.round((factor.score * factor.weight) / 10) / 10;
+}
+
 interface ScoreTilesProps {
   factors: Record<string, IndexFactorDetail | undefined>;
   /** Overall match score (0-100); drives the dot on the legend bar. */
   overallScore?: number | null;
+  /** Suppressed events (disliked artist) score 0 regardless of the factor sum. */
+  isSuppressed?: boolean;
 }
 
 /**
  * Per-factor score tiles for the concert detail hero. The section grows to fill whatever vertical
  * space the hero gives it (the parent must be a flex column), so tile height follows the header.
  */
-export function ScoreTiles({ factors, overallScore }: ScoreTilesProps) {
+export function ScoreTiles({
+  factors,
+  overallScore,
+  isSuppressed = false,
+}: ScoreTilesProps) {
   const entries = Object.entries(factors).filter(
     (entry): entry is [string, IndexFactorDetail] => Boolean(entry[1]),
   );
@@ -75,6 +99,22 @@ export function ScoreTiles({ factors, overallScore }: ScoreTilesProps) {
     typeof overallScore === 'number' && Number.isFinite(overallScore)
       ? Math.max(0, Math.min(100, overallScore))
       : null;
+  // Left-out factors count for nothing (their weight moved to the others), so they are not
+  // part of the sum.
+  const counted = entries.filter(
+    ([, factor]) => factor.missing?.kind !== 'left_out',
+  );
+  const countedPoints = counted.map(([, factor]) => factorPoints(factor));
+  const showSum =
+    overall !== null &&
+    counted.length > 0 &&
+    countedPoints.every((p): p is number => p !== null);
+  const pointsTotal = countedPoints.reduce<number>(
+    (sum, p) => sum + (p ?? 0),
+    0,
+  );
+  // Re-weighted scores are rounded once at the end, so the shown points can be 0.1 off.
+  const sumIsExact = overall !== null && Math.abs(pointsTotal - overall) < 0.05;
 
   return (
     <div
@@ -168,6 +208,15 @@ export function ScoreTiles({ factors, overallScore }: ScoreTilesProps) {
                   /100
                 </span>
               </div>
+              {factorPoints(factor) !== null && (
+                <div
+                  data-testid={`score-weight-${factorName}`}
+                  className="text-xs font-semibold tabular-nums text-zinc-800"
+                >
+                  × {factor.weight}% weight ={' '}
+                  {formatPoints(factorPoints(factor)!)} pts
+                </div>
+              )}
               <p className="text-[13px] leading-snug text-zinc-700">
                 {factor.explanation}
               </p>
@@ -175,6 +224,22 @@ export function ScoreTiles({ factors, overallScore }: ScoreTilesProps) {
           ),
         )}
       </div>
+
+      {showSum && (
+        <p
+          data-testid="score-sum"
+          className="text-xs tabular-nums text-zinc-600"
+        >
+          Each score is multiplied by its weight from your scoring settings:{' '}
+          {countedPoints.map((p) => formatPoints(p as number)).join(' + ')}{' '}
+          {isSuppressed || sumIsExact ? '=' : '≈'}{' '}
+          <span className="font-bold text-zinc-900">
+            {isSuppressed
+              ? '0 (suppressed: disliked artist)'
+              : `${formatPoints(overall ?? 0)}% match`}
+          </span>
+        </p>
+      )}
     </div>
   );
 }

@@ -11,6 +11,34 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - **Active Branch:** `feat/festival-groups-affinity-locations` (PR #22, stacked on `fix/ui-discover-auth-v2` / PR #21). Nothing merged.
 - **Current Status:** Integrated and verified locally 2026-11-25 across unit, PostgreSQL integration, production build, Playwright E2E, and headless Chromium live UI checks. Ready for PR #22 CI verification and independent review.
 
+### Latest (2026-12-01, PR #24 merged; PR #25 `feat/ux-polish` merged with `main`)
+
+- PR #24 merged to `main` (8c3d4fc). PR #25 merged with current `main`: kept main's concert page redesign and ScoreTiles, ported #25's MatchScore ring, guest gates, ticket button text, heart and stretched-link cards; fixed city-only homes getting an empty "Near" row and the shared watchlist store ignoring storage written while nothing was mounted.
+- **Hosted database:** the official_url backfill was applied to the hosted Supabase project via the connector on 2026-12-01 (343 of 1,416 shows filled, 343 evidence rows, none without evidence). Recorded as version `20261201175913`; the file was renamed to match. Local databases that ran it as `20261127010000` will run it again as a no-op.
+- Local unit tests under Node 26 need `NODE_OPTIONS=--no-experimental-webstorage` (Node's own localStorage hides jsdom's); CI is unaffected.
+
+### Latest (2026-11-26, branch `feat/ux-polish`, third pass, uncommitted)
+
+- **Heart on every card** (`components/index/SaveHeartButton.tsx`): top-right on home cards (outside the card link), search grid and list rows; fills pink with a short pop on save; greyed out with sign-in pop-out for visitors. `useWatchlist` is now one shared store (`useSyncExternalStore` + localStorage + cross-tab `storage` event); before, each component kept its own copy and could overwrite other components' saves.
+- **Distance scoring by travel band** (`lib/recommendation/factors/distance.ts`): inside radius 100 -> 80 with a step down at the edge, just outside 72 -> 40, day trip (150 mi) 40 -> 25, road trip (400 mi) 25 -> 10, flight 10 -> 5; favorites keep the same bands with higher scores. `tests/e2e/discover.spec.ts` (Nearby preset: a local show beats a favorite just past the radius) caught two earlier, too-generous curves. Card reason lines now name the band instead of calling any score >= 70 "Close to home". Explanations say "Just outside your radius", "Day trip", "Road trip", "likely a flight". Home rows other than "Picked for you" are still limited to the radius (decision 6), so day-trip shows rank higher only in Picked for you and Best match sorting.
+- Verified: format, lint, typecheck PASS; `npm test` 140 files / 1,668 tests PASS; build PASS; `test:integration` 25 files / 170 tests PASS; `test:e2e` (PORT=3005) 16 passed / 1 skipped (Spotify). Browser (guest): hearts sit top-right on home cards, no console errors after a clean load. Signed-in heart click covered by unit tests, not clicked in the browser.
+
+### Latest (2026-11-26, branch `feat/ux-polish`, second pass, uncommitted)
+
+- **Ticket links go to the venue's own page, not Google.** `events.official_url` (was always null) now holds the show's page on the venue/promoter site: set on create and fill-if-empty on merge, with `event_field_evidence` (`lib/events/official-url.ts`, coordinator, `field-merge.ts` step 7b). Migration `20261201175913_backfill_event_official_urls.sql` (was `20261127010000`) (applied locally, no reset) filled 451 events with evidence rows; 0 upcoming shows now lack both a ticket link and an event page. Link order: ticket URL, event page, venue website, web search only as a last resort. Cards show "Venue page ↗" when only the event page exists. `venues.website` is still 0/256, so the venue-homepage fallback (e.g. z2ent.com/venues-we-book/fox-theatre) needs curated URLs.
+- **Match score is one compact element** (`components/index/MatchScore.tsx`): a ring split by the points from artist/distance/price plus "72% match"; hover or click opens the per-factor points and a link to Preferences. Replaces the detail-page breakdown, its toggle and size measuring, and the badges on cards, list rows and home cards (home cards place it beside the card link, since a button cannot sit inside a link).
+- **Dropdowns use a site-styled menu** (`components/ui/Select.tsx`, on `@base-ui/react@1.9.0`): same keyboard, type-ahead and screen-reader behaviour as native selects. Used in search filters and sort, the feed sort and the taste-profile level pickers. The legacy dark `/discover` page keeps native selects (dark theme, not yet ported).
+- Skills installed to `.claude/skills/` (Emil Kowalski UI/motion skills, GSAP skills). Motion uses CSS only (150 ms strong ease-out, scale from 0.97, reduced-motion respected); GSAP not used.
+- Verified: format, lint, typecheck PASS; `npm test` 138 files / 1,657 tests PASS; build PASS; `test:integration` 25 files / 170 tests PASS; `test:e2e` (PORT=3005) 16 passed / 1 skipped (Spotify). Browser: price dropdown and the Velvet Elk ticket link checked as a guest; the match popover was not checked signed in (covered by unit tests). e2e rewrote `docs/screenshots/*.png` again.
+- Next action: owner review; then commit and open a PR. Do NOT merge autonomously.
+
+### Latest (2026-11-26, branch `feat/ux-polish`, off `fix/detail-breakdown-venue-link`, uncommitted)
+
+- UX pass from a guest walkthrough: home rows and `/search` default to the viewer's area (saved radius, else 60 mi for guests; "Anywhere" toggle), one card per show across home rows, lineup scraps cleaned (parsers + read-time cleanup; fixed a 4-act bill losing its headliner to the festival rule), past shows removed from "More upcoming at <venue>", visitor-only buttons greyed out with a sign-in pop-out (`GuestGate`), detail page cleanup (no timezone/coordinates rows, "Get tickets · $X", "Know before you go", Back returns to the previous page), search filters simplified (one price control, venues grouped by city, active-filter chips, phone bottom sheet), header shows the city on phones, genre badges name up to two genres instead of "Mixed", prices always show two decimals, "Free" label.
+- Verified: format, lint, typecheck PASS; `npm test` 136 files / 1,647 tests PASS; `npm run build` PASS; `test:integration` 25 files / 170 tests PASS; `test:e2e` 15 passed / 1 skipped (Spotify) on a fresh server at PORT=3005 after fixing one smoke-test ambiguity. Note: a stale `next-server` from 2026-11-25 holds port 3000; e2e reuses it and fails if `.next` was rebuilt, so use another PORT or restart it.
+- Follow-ups: `docs/project/non-blocking-debt.md` section 5 (junk lineup rows stay in the DB until re-ingest; venue-alias duplicates).
+- Next action: owner review; then commit and open a PR. Do NOT merge autonomously.
+
 ### Latest (2026-11-30, branch `feat/festival-titles-and-saved-prices`, stacked on `feat/demo-speed-and-fixes` / PR #29)
 
 - **Festival titles:** a festival with fewer than six artists was titled by its first artist. Festival kinds are now titled by name, with the lineup underneath (`lib/events/lineup.ts`).
@@ -37,6 +65,11 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - **Fixture names:** venues The Church Nightclub, Ogden Theatre, Bluebird Theater, Fox Theatre (Boulder); artists Ely Oaks, Hania Rani, The Cure, Denver Jazz Collective. The concert-card review variant (chips/quote strip/three-part row) is not chosen or built yet.
 - **Verified locally:** `format:check`, `lint`, `typecheck`, `npm test` (135 files, 1646 tests PASS), `npm run build` (with the flag on) PASS; visual check via static render in headless Chrome. Integration and Playwright E2E not run.
 - **Next action:** independent review; do NOT merge autonomously. Remove or replace the demo layer before any real reviews feature ships.
+
+### Latest (2026-11-29, branch `fix/detail-breakdown-venue-link`, PR #24, merged with `main`)
+
+- Concert detail: the score tiles (from the redesign below) now show each factor's weight and points plus the sum that makes the match % (`ScoreTiles`, `factorPoints`). Ticket button falls back to venue website → public source event page → venue web search when no ticket URL exists (`lib/events/venue-link.ts`). `CanonicalEventDetail.venue.website` added. The PR's earlier measured inline breakdown + toggle was dropped in favor of the redesign's always-visible tiles.
+- Limits: 0/256 local venues have `website`; `event_sources` is service-role only, so anon/user reads get no source URLs and most no-ticket shows fall to the search link. Proper fix: persist venue-scraped event pages as `events.official_url` at ingestion (not done). Duplicate seen: The Floozies 2026-12-04 at "Fox Theatre" (z2ent) vs "Fox Theatre & Cafe" (TM).
 
 ### Latest (2026-11-29, branch `feature/concert-page-redesign`, from `main`)
 

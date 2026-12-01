@@ -14,6 +14,9 @@ import { BillingName } from '@/components/index/BillingName';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
 import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
 import { GenreBadge } from '@/components/index/GenreBadge';
+import { MatchScore } from '@/components/index/MatchScore';
+import { SaveHeartButton } from '@/components/index/SaveHeartButton';
+import { useWatchlist } from '@/components/index/useWatchlist';
 import { eventGenreList } from '@/lib/genres/catalog-genres';
 import { EventImage } from '@/components/index/EventImage';
 
@@ -29,6 +32,7 @@ export interface DiscoverEventCardProps {
  */
 export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
   const headlinerName = event.headlinerName || event.title;
+  const { isSaved, toggleSave } = useWatchlist();
   const accent = getArtistAccent(headlinerName);
   const supportActs = artistsBelowTitle(event, headlinerName);
 
@@ -65,12 +69,22 @@ export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
         </span>
         {badge && (
           <span
-            className={`absolute right-2.5 top-2.5 rounded-md border px-2 py-0.5 text-[11px] ${badge.bg}`}
+            className={`absolute bottom-3 left-2.5 rounded-md border px-2 py-0.5 text-[11px] ${badge.bg}`}
           >
             {badge.label}
           </span>
         )}
       </EventImage>
+      {/* Above the stretched title link so it stays clickable. */}
+      <div className="absolute right-2.5 top-2.5 z-10">
+        <SaveHeartButton
+          eventId={event.id}
+          title={headlinerName}
+          isSaved={isSaved(event.id)}
+          onToggle={toggleSave}
+          variant="overlay"
+        />
+      </div>
 
       <div className="flex flex-1 flex-col gap-1 p-3.5">
         <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-zinc-900">
@@ -101,13 +115,12 @@ export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
             event={{ ...event, headlinerName }}
             className="text-xs font-semibold text-zinc-800"
           />
-          {matchLabel && (
-            <span
+          {matchLabel && event.personalScore && (
+            <MatchScore
+              personalScore={event.personalScore}
               data-testid="card-match-score"
-              className="font-mono text-[11px] tabular-nums text-zinc-600"
-            >
-              {matchLabel}
-            </span>
+              className="relative z-10"
+            />
           )}
         </div>
       </div>

@@ -27,6 +27,10 @@ export type IndexSortBy =
 
 export interface IndexFactorDetail {
   score: number;
+  /** Percentage weight (0-100) this factor carries in the composite score. */
+  weight?: number;
+  /** Points this factor adds to the match % (the engine's weighted contribution). */
+  points?: number;
   explanation: string;
   /** Present when there is no real score to show for this factor. */
   missing?: {
@@ -96,6 +100,8 @@ export interface IndexEventItem {
   maxPrice?: number | null;
   currency?: string | null;
   ticketUrl?: string | null;
+  /** The show's page on the venue/promoter site, used when there is no ticket URL. */
+  officialUrl?: string | null;
   presaleDate?: string | null;
   genre?: string | null;
   /** All event-level genres (primary first). */
@@ -300,6 +306,7 @@ function mapCanonicalToIndexBase(
     maxPrice: canonical.maxPrice,
     currency: canonical.currency,
     ticketUrl: canonical.ticketUrl,
+    officialUrl: canonical.officialUrl ?? null,
     presaleDate: (canonicalAny.presaleDate as string) || null,
     genre: (canonicalAny.genre as string) || null,
     genres: Array.isArray(canonicalAny.genres)
