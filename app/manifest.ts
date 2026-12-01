@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Personalized live-music and concert discovery',
     start_url: '/',
     display: 'standalone',
-    background_color: '#090d16',
-    theme_color: '#090d16',
+    background_color: '#fafaf9',
+    theme_color: '#fafaf9',
     icons: [
       {
         src: '/icon-192.png',

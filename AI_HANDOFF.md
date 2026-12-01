@@ -11,6 +11,14 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - **Active Branch:** `feat/festival-groups-affinity-locations` (PR #22, stacked on `fix/ui-discover-auth-v2` / PR #21). Nothing merged.
 - **Current Status:** Integrated and verified locally 2026-11-25 across unit, PostgreSQL integration, production build, Playwright E2E, and headless Chromium live UI checks. Ready for PR #22 CI verification and independent review.
 
+### Latest (2026-12-01, branch `claude/brave-mccarthy-rckxia`, demo quick wins)
+
+- **Demo/production URL is https://encore-concert-finder-xz6o.vercel.app only.** The duplicate Vercel project `encore-concert-finder` had no env vars (empty homepage) and is being deleted by the owner.
+- Audit: `docs/project/demo-readiness-audit-2026-12-01.md` (status table at the end).
+- Changes: per-request `cache()` on `getAuthenticatedUser`; match-score price explanations use `formatOwnPrice` ($55.30, not $55.3); light theme colour/manifest/body background; search box and custom date inputs labelled; nested `<main>` on /search replaced by a labelled section.
+- Verified: format, lint, typecheck PASS; `npm test` 150 files / 1,744 tests PASS; build PASS; axe on locally built /search: only colour-contrast remains (A1, not in this batch). Not run: `test:e2e`, `test:integration` (no local Supabase in this environment).
+- Next action: owner review of the branch; do NOT merge autonomously.
+
 ### Latest (2026-12-01, PR #24 merged; PR #25 `feat/ux-polish` merged with `main`)
 
 - PR #24 merged to `main` (8c3d4fc). PR #25 merged with current `main`: kept main's concert page redesign and ScoreTiles, ported #25's MatchScore ring, guest gates, ticket button text, heart and stretched-link cards; fixed city-only homes getting an empty "Near" row and the shared watchlist store ignoring storage written while nothing was mounted.

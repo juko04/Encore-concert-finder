@@ -21,6 +21,7 @@
 import type { EventKind } from '@/lib/domain/catalog';
 import type { PreferenceLevel } from '@/lib/domain/user-preference';
 import type { FactorScore } from '../types';
+import { formatOwnPrice } from '@/lib/prices/own-price';
 
 export interface PriceFactorInput {
   minPrice?: number | null;
@@ -282,7 +283,7 @@ export function calculatePriceFactor(
         score: NEUTRAL_PRICE_SCORE,
         isAvailable: false,
         fieldStatus: 'neutral_missing',
-        explanation: `Tickets from $${minPrice} USD (no ticket budget configured in profile)`,
+        explanation: `Tickets from ${formatOwnPrice(minPrice)} USD (no ticket budget configured in profile)`,
         diagnostics: {
           minPrice,
           currency: 'USD',
@@ -303,22 +304,22 @@ export function calculatePriceFactor(
 
   if (price <= 0.5 * budgetCeiling) {
     score = MAX_AFFORDABILITY_SCORE;
-    explanation = `Exceptional value: tickets from $${price} USD (comfortably under your $${budgetCeiling} threshold)`;
+    explanation = `Exceptional value: tickets from ${formatOwnPrice(price)} USD (comfortably under your ${formatOwnPrice(budgetCeiling)} threshold)`;
   } else if (price <= budgetCeiling) {
     const ratio = (price - 0.5 * budgetCeiling) / (0.5 * budgetCeiling);
     score = MAX_AFFORDABILITY_SCORE - 15 * ratio;
-    explanation = `Under budget: tickets from $${price} USD (within your $${budgetCeiling} threshold)`;
+    explanation = `Under budget: tickets from ${formatOwnPrice(price)} USD (within your ${formatOwnPrice(budgetCeiling)} threshold)`;
   } else if (price <= 1.5 * budgetCeiling) {
     const ratio = (price - budgetCeiling) / (0.5 * budgetCeiling);
     score = 70 - 35 * ratio;
-    explanation = `Slightly exceeds budget: tickets from $${price} USD (above your $${budgetCeiling} threshold)`;
+    explanation = `Slightly exceeds budget: tickets from ${formatOwnPrice(price)} USD (above your ${formatOwnPrice(budgetCeiling)} threshold)`;
   } else if (price <= 2.0 * budgetCeiling) {
     const ratio = (price - 1.5 * budgetCeiling) / (0.5 * budgetCeiling);
     score = 40 - 25 * ratio;
-    explanation = `Expensive: tickets from $${price} USD (well above your $${budgetCeiling} threshold)`;
+    explanation = `Expensive: tickets from ${formatOwnPrice(price)} USD (well above your ${formatOwnPrice(budgetCeiling)} threshold)`;
   } else {
     score = 5;
-    explanation = `Prohibitive cost: tickets from $${price} USD (more than double your $${budgetCeiling} threshold)`;
+    explanation = `Prohibitive cost: tickets from ${formatOwnPrice(price)} USD (more than double your ${formatOwnPrice(budgetCeiling)} threshold)`;
   }
 
   const safeScore = Number.isFinite(score) ? score : NEUTRAL_PRICE_SCORE;

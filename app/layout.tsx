@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#090d16',
+  themeColor: '#fafaf9',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -30,7 +30,7 @@ export default async function RootLayout({
   const home = await getHomeLocation(user?.id).catch(() => null);
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-950 font-sans text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+      <body className="min-h-screen bg-[#fafaf9] font-sans text-zinc-900 antialiased selection:bg-indigo-500 selection:text-white">
         <ViewerProvider isAuthenticated={Boolean(user)} homeLabel={home?.label}>
           {children}
         </ViewerProvider>

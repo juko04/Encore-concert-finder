@@ -24,21 +24,15 @@ overflow at phone width on any page checked.
 
 ## P0: do before the demo
 
-### 1. `encore-concert-finder.vercel.app` shows an empty site
+### 1. Demo URL: https://encore-concert-finder-xz6o.vercel.app
 
-There are two Vercel projects deploying the same repo:
+**Decision (owner, 2026-12-01):** `encore-concert-finder-xz6o.vercel.app` is the only demo and
+production URL; all integrations (Supabase, Spotify, reviews demo flag) are configured there.
+Reference only this URL in docs, updates and demos.
 
-| Project | URL | Env vars | Result |
-|---|---|---|---|
-| `encore-concert-finder` | encore-concert-finder.vercel.app | **none** | Homepage says "No upcoming concerts to show right now" |
-| `encore-concert-finder-xz6o` | encore-concert-finder-xz6o.vercel.app | Supabase, Spotify, app URL, reviews flag | Works (1,211 upcoming shows) |
-
-The production log for the first one says:
-`Invalid public environment configuration: NEXT_PUBLIC_SUPABASE_URL ... is required`.
-
-Fix (5 min): either demo only from `-xz6o`, or copy the env vars into the other project in the
-Vercel dashboard and redeploy. Spotify login only works on the domain that `SPOTIFY_REDIRECT_URI`
-and `NEXT_PUBLIC_APP_URL` point to, so check those match the URL you present.
+At audit time a second Vercel project (`encore-concert-finder`) deployed the same repo with no
+environment variables, so its homepage showed "No upcoming concerts". It is being deleted by the
+owner in the Vercel dashboard (deletion requires the owner's confirmation in Vercel).
 
 ### 2. Warm it up before presenting
 
@@ -88,6 +82,20 @@ data size and can wait.
 | A3 | Search page has two `<main>` landmarks, one nested (`SearchClient.tsx:1095` inside `app/search/page.tsx:164`). | Change the inner one to `<section aria-label="Results">`. | 5 min |
 
 ---
+
+## Status (updated 2026-12-01, after PR #25 `feat/ux-polish` merged)
+
+| Item | Status |
+|---|---|
+| P0 #1 | Demo URL fixed to `-xz6o`; duplicate project deletion pending owner confirmation in Vercel |
+| U1 | Card prices fixed in PR #25; match-score explanations ("Tickets from $55.3") fixed on `claude/brave-mccarthy-rckxia` |
+| U2 | Fixed in PR #25 (badges name up to two genres instead of "Mixed") |
+| U3 | Fixed in PR #25 (server-resolved label before mount) |
+| U4 | Coordinates and timezone rows removed in PR #25; signed-out empty area not rechecked |
+| U8 | Fixed on `claude/brave-mccarthy-rckxia` (theme colour, manifest and body background are `#fafaf9`) |
+| A2 | Dropdown labels fixed in PR #25; search box and custom date inputs labelled on `claude/brave-mccarthy-rckxia` |
+| A3 | Fixed on `claude/brave-mccarthy-rckxia` (results column is a labelled `<section>`) |
+| S1 | Fixed on `claude/brave-mccarthy-rckxia` (`getAuthenticatedUser` wrapped in React `cache()`; the root layout and page now share one auth check) |
 
 ## Suggested order
 
