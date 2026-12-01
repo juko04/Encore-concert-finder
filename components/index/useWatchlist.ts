@@ -22,6 +22,8 @@ export interface UseWatchlistReturn {
   undoStack: UndoItem[];
   undo: () => void;
   clearUndo: () => void;
+  /** False until saved ids have been read from browser storage. */
+  isHydrated: boolean;
 }
 
 /*
@@ -126,6 +128,8 @@ function subscribe(listener: () => void) {
   };
 }
 
+const subscribeNoop = () => () => {};
+
 export function useWatchlist(
   initialSavedIds: string[] = [],
   initialAlertIds: string[] = [],
@@ -148,6 +152,13 @@ export function useWatchlist(
   const savedIds = current.saved;
   const alertIds = current.alerts;
   const [undoStack, setUndoStack] = useState<UndoItem[]>([]);
+  // False on the server and during hydration (the initial lists are shown), true once the
+  // client store with the stored ids is in use.
+  const isHydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
 
   const isSaved = useCallback(
     (id: string) => savedIds.includes(id),
@@ -268,5 +279,6 @@ export function useWatchlist(
     undoStack,
     undo,
     clearUndo,
+    isHydrated,
   };
 }

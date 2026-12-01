@@ -23,6 +23,11 @@ import { checkEventEligibility } from './factors/eligibility';
 import { buildGenreTasteProfile } from './genre';
 import { buildRecommendationExplanation } from './explainer';
 import {
+  findFactorExclusions,
+  markExcluded,
+  reweightWithoutExcluded,
+} from './exclusions';
+import {
   DEFAULT_PRESET,
   getPresetWeights,
   normalizeScoringPreset,
@@ -41,6 +46,10 @@ function clampScore(score: unknown, fallback: number = 50): number {
     return fallback;
   }
   return Math.min(100, Math.max(0, Math.round(score * 10) / 10));
+}
+
+function roundTenth(value: number): number {
+  return Math.round(value * 10) / 10;
 }
 
 function computeWeightedContribution(score: number, weight: number): number {
@@ -63,8 +72,37 @@ export function scoreEvent(
     context.userProfile?.recommendationPreset ||
     DEFAULT_PRESET;
   const preset: ScoringPreset = normalizeScoringPreset(rawPreset);
-  const weights: ScoringWeights =
+  const baseWeights: ScoringWeights =
     context.weightsOverride ?? getPresetWeights(preset);
+
+  // Factors the viewer has not set up do not count; the others share their weight.
+  const userLat =
+    context.locationOverride?.lat ?? context.userProfile?.homeLatApprox;
+  const userLng =
+    context.locationOverride?.lng ?? context.userProfile?.homeLngApprox;
+  const budgets = {
+    maxNormalTicketPrice:
+      context.budgetOverride?.maxNormalTicketPrice ??
+      context.userProfile?.maxNormalTicketPrice,
+    maxFavoriteArtistPrice:
+      context.budgetOverride?.maxFavoriteArtistPrice ??
+      context.userProfile?.maxFavoriteArtistPrice,
+    maxSpontaneousPrice:
+      context.budgetOverride?.maxSpontaneousPrice ??
+      context.userProfile?.maxSpontaneousPrice,
+  };
+  const exclusions = findFactorExclusions({
+    userLat,
+    userLng,
+    budgets: Object.values(budgets),
+  });
+  const reweighted = reweightWithoutExcluded(baseWeights, exclusions);
+  const exactWeights = reweighted.weights;
+  const weights: ScoringWeights = {
+    artist: roundTenth(exactWeights.artist),
+    distance: roundTenth(exactWeights.distance),
+    price: roundTenth(exactWeights.price),
+  };
 
   // 1. Artist Interest Factor
   const artistResult = calculateArtistInterestFactor(
@@ -89,10 +127,8 @@ export function scoreEvent(
   const cityLevelApprox = resolvedCoords?.precision === 'city_centroid';
 
   const distanceResult = calculateDistanceFactor({
-    userLat:
-      context.locationOverride?.lat ?? context.userProfile?.homeLatApprox,
-    userLng:
-      context.locationOverride?.lng ?? context.userProfile?.homeLngApprox,
+    userLat,
+    userLng,
     venueLat: eventLat,
     venueLng: eventLng,
     preferredRadiusMiles:
@@ -107,15 +143,7 @@ export function scoreEvent(
     maxPrice: event.maxPrice,
     currency: event.currency,
     eventKind: event.eventKind,
-    maxNormalTicketPrice:
-      context.budgetOverride?.maxNormalTicketPrice ??
-      context.userProfile?.maxNormalTicketPrice,
-    maxFavoriteArtistPrice:
-      context.budgetOverride?.maxFavoriteArtistPrice ??
-      context.userProfile?.maxFavoriteArtistPrice,
-    maxSpontaneousPrice:
-      context.budgetOverride?.maxSpontaneousPrice ??
-      context.userProfile?.maxSpontaneousPrice,
+    ...budgets,
     artistPreferenceLevel: artistResult.matchedArtist?.preferenceLevel,
   });
 
@@ -137,12 +165,12 @@ export function scoreEvent(
     weight: weights.artist,
     weightedContribution: computeWeightedContribution(
       artistScore,
-      weights.artist,
+      exactWeights.artist,
     ),
   };
 
   const distanceScore = clampScore(distanceResult.factorScore.score, 50);
-  const distanceFactor: FactorScore = {
+  const scoredDistanceFactor: FactorScore = {
     ...distanceResult.factorScore,
     diagnostics: cityLevelApprox
       ? {
@@ -154,20 +182,32 @@ export function scoreEvent(
     weight: weights.distance,
     weightedContribution: computeWeightedContribution(
       distanceScore,
-      weights.distance,
+      exactWeights.distance,
     ),
   };
+  const distanceFactor =
+    reweighted.applied && exclusions.distance
+      ? markExcluded(scoredDistanceFactor, exclusions.distance)
+      : scoredDistanceFactor;
 
   const priceScore = clampScore(priceResult.factorScore.score, 50);
-  const priceFactor: FactorScore = {
+  const scoredPriceFactor: FactorScore = {
     ...priceResult.factorScore,
+    explanation:
+      event.priceEntry?.saved != null
+        ? `${priceResult.factorScore.explanation} · based on the price you entered`
+        : priceResult.factorScore.explanation,
     score: priceScore,
     weight: weights.price,
     weightedContribution: computeWeightedContribution(
       priceScore,
-      weights.price,
+      exactWeights.price,
     ),
   };
+  const priceFactor =
+    reweighted.applied && exclusions.price
+      ? markExcluded(scoredPriceFactor, exclusions.price)
+      : scoredPriceFactor;
 
   // Check event status suppression
   let isSuppressed = artistResult.isSuppressed;
@@ -179,10 +219,15 @@ export function scoreEvent(
   }
 
   // Composite score calculation (guaranteed finite, strictly bounded to 0-100)
-  const rawComposite =
-    artistFactor.weightedContribution +
-    distanceFactor.weightedContribution +
-    priceFactor.weightedContribution;
+  // With re-weighted factors, round once so rounding cannot reorder near-equal shows.
+  const rawComposite = reweighted.applied
+    ? (artistFactor.score * exactWeights.artist +
+        distanceFactor.score * exactWeights.distance +
+        priceFactor.score * exactWeights.price) /
+      100
+    : artistFactor.weightedContribution +
+      distanceFactor.weightedContribution +
+      priceFactor.weightedContribution;
 
   const score = isSuppressed ? 0 : clampScore(rawComposite, 50);
 
@@ -217,8 +262,8 @@ export function scoreEvent(
     diagnostics: {
       dataAvailability: {
         hasArtistMatch: artistFactor.isAvailable,
-        hasPriceData: priceFactor.isAvailable,
-        hasCoordinates: distanceFactor.isAvailable,
+        hasPriceData: scoredPriceFactor.isAvailable,
+        hasCoordinates: scoredDistanceFactor.isAvailable,
         hasGenreSignal: artistResult.genreMatch !== undefined,
       },
       rawMetrics: {

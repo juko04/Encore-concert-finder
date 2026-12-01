@@ -136,14 +136,18 @@ describe('Production Recommendation Service (getPersonalizedDiscoverData)', () =
   const referenceInstant = '2026-10-25T12:00:00Z';
 
   describe('scoreEventForUser (concert detail page scoring)', () => {
+    const elyFuture = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const elyLocalDate = elyFuture.toISOString().slice(0, 10);
+    const elyStartsAt = `${elyLocalDate}T05:00:00Z`;
+
     const elyEvent = {
       id: 'event-ely',
       title: 'Ely Oaks',
       venueName: 'The Church Nightclub',
       city: 'Denver',
       region: 'CO',
-      localStartDate: '2026-11-28',
-      startsAt: '2026-11-29T05:00:00Z',
+      localStartDate: elyLocalDate,
+      startsAt: elyStartsAt,
       timezone: 'America/Denver',
       startTimePrecision: 'instant',
       status: 'scheduled',
@@ -777,7 +781,6 @@ describe('Production Recommendation Service (getPersonalizedDiscoverData)', () =
       });
 
       // Paged past 110 preferred past events; future favorite show is ranked #1
-      // Score in artist_first preset (70% artist + 15% distance*0.5 + 15% price*0.5) is 85
       expect(result.isEmptyCatalog).toBe(false);
       expect(result.totalCandidateCount).toBe(111);
       expect(result.ineligibleCount).toBe(110);
@@ -785,7 +788,13 @@ describe('Production Recommendation Service (getPersonalizedDiscoverData)', () =
       expect(result.recommendations[0].eventId).toBe(
         'event-phoebe-future-survivor',
       );
-      expect(result.recommendations[0].score).toBe(85);
+      // No home location or budget is set, so only the artist factor counts
+      expect(result.recommendations[0].score).toBe(100);
+      expect(result.recommendations[0].weights).toEqual({
+        artist: 100,
+        distance: 0,
+        price: 0,
+      });
       expect(result.recommendations[0].factors.artist.score).toBe(100);
       expect(result.recommendations[0].explanation).toContain(
         'Favorite artist',
@@ -1054,7 +1063,13 @@ describe('Production Recommendation Service (getPersonalizedDiscoverData)', () =
       expect(result.recommendations[0].eventId).toBe(
         'event-phoebe-scheduled-survivor',
       );
-      expect(result.recommendations[0].score).toBe(85);
+      // No home location or budget is set, so only the artist factor counts
+      expect(result.recommendations[0].score).toBe(100);
+      expect(result.recommendations[0].weights).toEqual({
+        artist: 100,
+        distance: 0,
+        price: 0,
+      });
       expect(result.recommendations[0].factors.artist.score).toBe(100);
       expect(result.recommendations[0].explanation).toContain(
         'Favorite artist',

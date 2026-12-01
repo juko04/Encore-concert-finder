@@ -1,3 +1,4 @@
+import { expandBackToBack } from '@/lib/events/back-to-back';
 import type {
   CanonicalEventDetail,
   CanonicalizationPayload,
@@ -422,7 +423,7 @@ export class CanonicalizationCoordinator {
     const rawArtistPayloads: NonNullable<CanonicalizationPayload['artists']> =
       [];
 
-    const candidateArtists: CandidateArtist[] =
+    const listedArtists: CandidateArtist[] =
       candidate.artists && candidate.artists.length > 0
         ? candidate.artists
         : candidate.artistNames.map((name, idx) => ({
@@ -430,6 +431,20 @@ export class CanonicalizationCoordinator {
             billingPosition: 'unknown',
             sortOrder: idx,
           }));
+    // "A b2b B" is two performers, whichever source listed it. Provider ids and images of the
+    // combined entry describe neither performer alone, so they are not carried over.
+    const splitArtists = expandBackToBack(
+      listedArtists,
+      (combined, name): CandidateArtist => ({
+        name,
+        billingPosition: combined.billingPosition,
+        sortOrder: combined.sortOrder,
+      }),
+    );
+    const hasBackToBack = splitArtists !== listedArtists;
+    const candidateArtists = hasBackToBack
+      ? splitArtists.map((a, index) => ({ ...a, sortOrder: index + 1 }))
+      : listedArtists;
 
     const validCandidateArtists = candidateArtists.filter(
       (a) =>
@@ -735,6 +750,9 @@ export class CanonicalizationCoordinator {
       ...candidate,
       // Placeholder names ("Unknown Artist") are not artist identities for matching.
       ...(validCandidateArtists.length === 0 ? { artistNames: [] } : {}),
+      ...(hasBackToBack
+        ? { artistNames: validCandidateArtists.map((a) => a.name) }
+        : {}),
       localStartDate,
       timezone: resolvedTimezone,
     };

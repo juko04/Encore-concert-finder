@@ -1,6 +1,12 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useTransition } from 'react';
+import React, {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { useViewer } from '@/components/auth/ViewerContext';
 import { useRouter } from 'next/navigation';
 import { MapPinIcon } from '@/components/index/icons';
@@ -24,8 +30,11 @@ import {
 export const HOME_LOCATION_CHANGED_EVENT = 'encore:home-location-changed';
 
 interface LocationPickerProps {
-  /** "desktop" opens a popover; "mobile" expands inline inside the drawer. */
-  variant?: 'desktop' | 'mobile';
+  /**
+   * "desktop" opens a popover; "mobile" expands inline inside the drawer; "inline" is the
+   * in-page "Set location" shortcut, which starts open.
+   */
+  variant?: 'desktop' | 'mobile' | 'inline';
 }
 
 /**
@@ -37,9 +46,10 @@ export function LocationPicker({ variant = 'desktop' }: LocationPickerProps) {
   const router = useRouter();
   const { homeLabel: serverHomeLabel = null } = useViewer();
   const containerRef = useRef<HTMLDivElement>(null);
+  const searchId = useId();
   const [mounted, setMounted] = useState(false);
   const [current, setCurrent] = useState<HomeLocation | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(variant === 'inline');
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -49,7 +59,8 @@ export function LocationPicker({ variant = 'desktop' }: LocationPickerProps) {
     const fromCookie = readHomeLocationFromCookieString(document.cookie);
     setCurrent(fromCookie);
     setMounted(true);
-    if (fromCookie) return;
+    // The header picker on the same page already restores a saved profile location.
+    if (fromCookie || variant === 'inline') return;
 
     // No cookie (new browser/device): restore the signed-in user's saved location from their
     // profile. The route sets the cookie; guests get 401 and simply stay without a location.
@@ -194,18 +205,29 @@ export function LocationPicker({ variant = 'desktop' }: LocationPickerProps) {
   // Before mount the cookie is unread; use the label the server resolved so the pill is never
   // blank on first paint.
   const shownLabel = mounted ? (current?.label ?? null) : serverHomeLabel;
-  const buttonLabel = shownLabel ?? 'Set your city';
+  const buttonLabel =
+    shownLabel ?? (variant === 'inline' ? 'Set location' : 'Set your city');
+  // The header already owns the "location-picker" test ids; keep the shortcut's distinct.
+  const idPrefix = variant === 'inline' ? 'inline-' : '';
 
-  const panelClasses =
-    variant === 'desktop'
-      ? 'absolute right-0 z-50 mt-2 w-72 origin-top-right rounded-xl border border-zinc-200 bg-white p-3 text-xs shadow-lg'
-      : 'mt-2 rounded-xl border border-zinc-200 bg-white p-3 text-sm';
+  const panelClasses = {
+    desktop:
+      'absolute right-0 z-50 mt-2 w-72 origin-top-right rounded-xl border border-zinc-200 bg-white p-3 text-xs shadow-lg',
+    mobile: 'mt-2 rounded-xl border border-zinc-200 bg-white p-3 text-sm',
+    // In the page flow: an overlay would be cut off by the card it opens in.
+    inline:
+      'mt-2 rounded-xl border border-zinc-200 bg-white p-3 text-left text-xs',
+  }[variant];
 
   return (
-    <div className="relative" ref={containerRef} data-testid="location-picker">
+    <div
+      className={`relative ${variant === 'inline' ? 'w-full' : ''}`}
+      ref={containerRef}
+      data-testid={`${idPrefix}location-picker`}
+    >
       <button
         type="button"
-        data-testid="location-picker-button"
+        data-testid={`${idPrefix}location-picker-button`}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -242,13 +264,13 @@ export function LocationPicker({ variant = 'desktop' }: LocationPickerProps) {
           className={panelClasses}
         >
           <label
-            htmlFor={`location-search-${variant}`}
+            htmlFor={searchId}
             className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500"
           >
             Choose your city
           </label>
           <input
-            id={`location-search-${variant}`}
+            id={searchId}
             data-testid="location-search-input"
             type="text"
             autoFocus

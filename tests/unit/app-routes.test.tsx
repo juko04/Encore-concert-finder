@@ -100,7 +100,7 @@ vi.mock('@/lib/recommendation/engine', () => ({
   rankEvents: (...args: unknown[]) => mockRankEvents(...args),
 }));
 
-import HomePage from '@/app/page';
+import HomePage from '@/app/(home)/page';
 import ConcertDetailPage from '@/app/concerts/[id]/page';
 import SearchPage from '@/app/search/page';
 import SavedPage from '@/app/saved/page';
@@ -452,13 +452,12 @@ describe('App Router Catalog Integration Routes', () => {
   });
 
   describe('GET /saved (SavedPage)', () => {
-    it('renders SavedWatchlistClient with events from catalog repository', async () => {
-      mockListEvents.mockResolvedValueOnce([sampleSummary]);
-
+    it('renders SavedWatchlistClient without preloading a capped slice of the catalog', async () => {
       const jsx = await SavedPage();
       render(jsx);
 
-      expect(mockListEvents).toHaveBeenCalled();
+      // Saved ids live in the browser; the client asks for exactly those shows.
+      expect(mockListEvents).not.toHaveBeenCalled();
       expect(
         screen.getByRole('heading', { name: /Saved Shows/i }),
       ).toBeInTheDocument();

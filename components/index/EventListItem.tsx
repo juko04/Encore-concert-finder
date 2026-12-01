@@ -1,13 +1,15 @@
 'use client';
 
 import { GuestGate } from '@/components/auth/GuestGate';
+import { TicketPrice } from '@/components/prices/TicketPrice';
+import { BillingName } from '@/components/index/BillingName';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
+import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
 import React from 'react';
 import Link from 'next/link';
 import type { IndexEventItem } from './types';
 import {
   formatIndexEventDate,
-  formatIndexPrice,
   getVerifiedAvailabilityBadge,
   hasRealMatchScore,
 } from './formatters';
@@ -40,9 +42,7 @@ export function EventListItem({
 
   const headlinerName = event.headlinerName || event.title;
 
-  const supportActs = (event.artists || []).filter(
-    (a) => a.name !== headlinerName && a.billingPosition !== 'headliner',
-  );
+  const supportActs = artistsBelowTitle(event, headlinerName);
 
   const statusBadge = getVerifiedAvailabilityBadge(
     event.inventoryStatus,
@@ -52,7 +52,7 @@ export function EventListItem({
 
   return (
     <div
-      className={`group flex flex-col justify-between gap-3 border-b border-zinc-200/80 bg-white px-4 py-3.5 transition-colors hover:bg-zinc-50/80 sm:flex-row sm:items-center ${
+      className={`group relative flex flex-col justify-between gap-3 border-b border-zinc-200/80 bg-white px-4 py-3.5 transition-colors hover:bg-zinc-50/80 sm:flex-row sm:items-center ${
         isDisliked ? 'bg-zinc-50 opacity-60' : ''
       }`}
     >
@@ -69,11 +69,12 @@ export function EventListItem({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
+            {/* after:inset-0 stretches this link over the whole row; the buttons sit above it */}
             <Link
               href={detailUrl}
-              className="focus-visible:outline-hidden truncate text-sm font-semibold text-zinc-900 hover:underline"
+              className="focus-visible:outline-hidden truncate text-sm font-semibold text-zinc-900 after:absolute after:inset-0 hover:underline"
             >
-              {headlinerName}
+              <BillingName name={headlinerName} />
             </Link>
 
             {/* Status Badge */}
@@ -93,6 +94,7 @@ export function EventListItem({
 
           <SupportActsLine
             acts={supportActs}
+            prefix={isFestivalKind(event.eventKind) ? 'Featuring' : 'with'}
             className="line-clamp-1 text-[11px] text-zinc-500"
           />
 
@@ -116,15 +118,10 @@ export function EventListItem({
       {/* Right Column: Price + Action Buttons */}
       <div className="flex shrink-0 items-center justify-between gap-4 pl-12 sm:justify-end sm:pl-0">
         <div className="text-right">
-          <div className="font-mono text-sm font-semibold tabular-nums text-zinc-900">
-            {formatIndexPrice(
-              event.minPrice,
-              event.maxPrice,
-              event.currency,
-              event.eventKind,
-              event.ticketUrl,
-            )}
-          </div>
+          <TicketPrice
+            event={{ ...event, headlinerName }}
+            className="font-mono text-sm font-semibold tabular-nums text-zinc-900"
+          />
           {event.ageRestriction &&
             event.ageRestriction.toLowerCase() !== 'all ages' && (
               <div className="font-mono text-[10px] text-zinc-500">
@@ -134,7 +131,7 @@ export function EventListItem({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-1">
+        <div className="relative z-10 flex items-center gap-1">
           <SaveHeartButton
             eventId={event.id}
             title={headlinerName}

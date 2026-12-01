@@ -65,7 +65,10 @@ export function createArtistAffinityResolver(
   };
 }
 
-/** Highest affinity first; unrated artists keep their original relative order after rated ones. */
+/**
+ * Highest affinity first, ties by Spotify listening rank (1 = most listened); unrated artists
+ * keep their original relative order after rated ones.
+ */
 export function sortArtistsByAffinity<
   T extends { affinity?: ArtistAffinity | null },
 >(artists: readonly T[]): T[] {
@@ -73,7 +76,10 @@ export function sortArtistsByAffinity<
     .map((a, i) => ({ a, i }))
     .sort(
       (x, y) =>
-        (y.a.affinity?.score ?? -1) - (x.a.affinity?.score ?? -1) || x.i - y.i,
+        (y.a.affinity?.score ?? -1) - (x.a.affinity?.score ?? -1) ||
+        (x.a.affinity?.spotifyRank ?? Number.MAX_SAFE_INTEGER) -
+          (y.a.affinity?.spotifyRank ?? Number.MAX_SAFE_INTEGER) ||
+        x.i - y.i,
     )
     .map((x) => x.a);
 }

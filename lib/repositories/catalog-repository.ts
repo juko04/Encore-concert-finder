@@ -390,6 +390,8 @@ interface SearchOpts {
 
 const ID_PAGE_SIZE = 1000;
 const LIGHT_SCAN_CONCURRENCY = 6;
+/** Relation batches loaded at once while hydrating event rows (3 queries per batch). */
+const HYDRATE_CONCURRENCY = 4;
 /** Columns the radius scan needs plus the sort keys (for multi-group merges). */
 const LIGHT_EVENT_SELECT =
   'id, city, region, lat, lng, name, local_start_date, starts_at, min_price, venues(city, region, lat, lng)';
@@ -522,25 +524,39 @@ export class SupabaseCatalogRepository implements ICatalogRepository {
 
     const event = mapEventRow(eventData as EventRow);
 
-    // Fetch venue
-    let venue: Venue | null = null;
-    if (event.venueId) {
-      const { data: venueData } = await this.client
-        .from('venues')
-        .select('*')
-        .eq('id', event.venueId)
-        .maybeSingle();
-      if (venueData) {
-        venue = mapVenueRow(venueData as VenueRow);
-      }
-    }
+    // The related rows do not depend on each other, so they are requested together.
+    const [
+      venueRes,
+      artistRes,
+      ticketRes,
+      promoterRes,
+      sourceRes,
+      evidenceRes,
+    ] = await Promise.all([
+      event.venueId
+        ? this.client
+            .from('venues')
+            .select('*')
+            .eq('id', event.venueId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      this.client
+        .from('event_artists')
+        .select('*, artists(*, artist_external_ids(provider, external_id))')
+        .eq('event_id', id)
+        .order('sort_order', { ascending: true }),
+      this.client.from('event_ticket_links').select('*').eq('event_id', id),
+      this.client
+        .from('event_promoters')
+        .select('*, promoters(*)')
+        .eq('event_id', id),
+      this.client.from('event_sources').select('*').eq('event_id', id),
+      this.client.from('event_field_evidence').select('*').eq('event_id', id),
+    ]);
 
-    // Fetch artists
-    const { data: artistLinks } = await this.client
-      .from('event_artists')
-      .select('*, artists(*, artist_external_ids(provider, external_id))')
-      .eq('event_id', id)
-      .order('sort_order', { ascending: true });
+    const venue: Venue | null = venueRes.data
+      ? mapVenueRow(venueRes.data as VenueRow)
+      : null;
 
     interface EventArtistDetailRow extends EventArtistRow {
       artists?:
@@ -554,7 +570,7 @@ export class SupabaseCatalogRepository implements ICatalogRepository {
     }
 
     const artists = (
-      (artistLinks as unknown as EventArtistDetailRow[]) || []
+      (artistRes.data as unknown as EventArtistDetailRow[]) || []
     ).map((row) => ({
       id: row.artist_id,
       name: row.artists?.name ?? 'Unknown Artist',
@@ -566,51 +582,27 @@ export class SupabaseCatalogRepository implements ICatalogRepository {
       imageUrl: row.artists?.image_url ?? null,
     }));
 
-    // Fetch ticket links
-    const { data: ticketLinksData } = await this.client
-      .from('event_ticket_links')
-      .select('*')
-      .eq('event_id', id);
-
-    const ticketLinks = ((ticketLinksData as EventTicketLinkRow[]) || []).map(
+    const ticketLinks = ((ticketRes.data as EventTicketLinkRow[]) || []).map(
       mapTicketLinkRow,
     );
 
-    // Fetch promoters
-    const { data: promoterLinks } = await this.client
-      .from('event_promoters')
-      .select('*, promoters(*)')
-      .eq('event_id', id);
-
     const promoters = (
-      (promoterLinks as unknown as EventPromoterRow[]) || []
+      (promoterRes.data as unknown as EventPromoterRow[]) || []
     ).map((row) => ({
       id: row.promoter_id,
       name: row.promoters?.name ?? 'Unknown Promoter',
       relationshipType: row.relationship_type,
     }));
 
-    // Fetch sources
-    const { data: sourcesData } = await this.client
-      .from('event_sources')
-      .select('*')
-      .eq('event_id', id);
-
-    const sources = ((sourcesData as EventSourceRow[]) || []).map((row) => ({
+    const sources = ((sourceRes.data as EventSourceRow[]) || []).map((row) => ({
       sourceId: row.source_id,
       sourceUrl: row.source_url,
       confidence: Number(row.confidence),
     }));
 
-    // Fetch field evidence
-    const { data: evidenceData } = await this.client
-      .from('event_field_evidence')
-      .select('*')
-      .eq('event_id', id);
-
-    const fieldEvidence = ((evidenceData as EventFieldEvidenceRow[]) || []).map(
-      mapFieldEvidenceRow,
-    );
+    const fieldEvidence = (
+      (evidenceRes.data as EventFieldEvidenceRow[]) || []
+    ).map(mapFieldEvidenceRow);
 
     return {
       ...event,
@@ -1020,26 +1012,37 @@ export class SupabaseCatalogRepository implements ICatalogRepository {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const allSourceLinks: any[] = [];
 
+    const idChunks: string[][] = [];
     for (let i = 0; i < eventIds.length; i += BATCH_CHUNK_SIZE) {
-      const chunk = eventIds.slice(i, i + BATCH_CHUNK_SIZE);
+      idChunks.push(eventIds.slice(i, i + BATCH_CHUNK_SIZE));
+    }
+    // Batches run a few at a time (not one after another); results keep batch order.
+    const relationBatches = await mapWithConcurrency(
+      idChunks,
+      HYDRATE_CONCURRENCY,
+      async (chunk) => {
+        const [artistRes, ticketRes, sourceRes] = await Promise.all([
+          this.client
+            .from('event_artists')
+            .select('*, artists(*, artist_external_ids(provider, external_id))')
+            .in('event_id', chunk)
+            .order('sort_order', { ascending: true }),
+          this.client
+            .from('event_ticket_links')
+            .select('*')
+            .in('event_id', chunk),
+          this.client
+            .from('event_sources')
+            .select('event_id, source_id, source_url, is_current, sources(*)')
+            .in('event_id', chunk)
+            .eq('is_current', true),
+        ]);
 
-      const [artistRes, ticketRes, sourceRes] = await Promise.all([
-        this.client
-          .from('event_artists')
-          .select('*, artists(*, artist_external_ids(provider, external_id))')
-          .in('event_id', chunk)
-          .order('sort_order', { ascending: true }),
-        this.client
-          .from('event_ticket_links')
-          .select('*')
-          .in('event_id', chunk),
-        this.client
-          .from('event_sources')
-          .select('event_id, source_id, source_url, is_current, sources(*)')
-          .in('event_id', chunk)
-          .eq('is_current', true),
-      ]);
+        return { artistRes, ticketRes, sourceRes };
+      },
+    );
 
+    for (const { artistRes, ticketRes, sourceRes } of relationBatches) {
       if (artistRes.error) {
         throw new Error(
           `Failed to batch-fetch event artists: ${artistRes.error.message}`,

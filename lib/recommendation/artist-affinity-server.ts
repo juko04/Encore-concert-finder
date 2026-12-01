@@ -1,3 +1,5 @@
+import { loadOwnPrices } from '@/lib/repositories/user-event-price-repository';
+import { applyOwnPrices } from '@/lib/prices/own-price';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ICatalogRepository } from '@/lib/repositories/interfaces';
 import { SupabaseUserPreferenceRepository } from '@/lib/repositories/user-preference-repository';
@@ -35,8 +37,9 @@ export async function loadArtistAffinityResolver(
 }
 
 /**
- * Marks the signed-in user's liked artists on `events`. Signals are loaded fresh for this
- * call (never cached across requests or users); guests get the events back unannotated.
+ * Marks the signed-in user's liked artists on `events` and applies the ticket prices they saved.
+ * Both are loaded fresh for this call (never cached across requests or users); guests get the
+ * events back unannotated.
  */
 export async function annotateEventsForUser<T>(
   events: readonly T[],
@@ -45,8 +48,12 @@ export async function annotateEventsForUser<T>(
   catalogRepo: ICatalogRepository,
 ): Promise<T[]> {
   if (!userId || events.length === 0) return [...events];
-  return annotateEventsWithArtistAffinity(
-    events,
-    await loadArtistAffinityResolver(userId, client, catalogRepo),
+  const [affinity, prices] = await Promise.all([
+    loadArtistAffinityResolver(userId, client, catalogRepo),
+    loadOwnPrices(userId, client),
+  ]);
+  return applyOwnPrices(
+    annotateEventsWithArtistAffinity(events, affinity),
+    prices,
   );
 }

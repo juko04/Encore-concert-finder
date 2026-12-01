@@ -43,9 +43,14 @@ export function matchFactorRows(score: IndexPersonalScore): FactorRow[] {
       typeof factor.weight === 'number' && Number.isFinite(factor.weight)
         ? factor.weight
         : null;
-    // Same rounding as the scoring engine's weighted contribution.
+    // The engine's own weighted contribution when known (left-out factors carry 0); otherwise
+    // the same rounding as the engine.
     const points =
-      weight === null ? null : Math.round((factor.score * weight) / 10) / 10;
+      typeof factor.points === 'number' && Number.isFinite(factor.points)
+        ? factor.points
+        : weight === null
+          ? null
+          : Math.round((factor.score * weight) / 10) / 10;
     return [
       {
         key,

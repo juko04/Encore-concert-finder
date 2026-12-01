@@ -508,6 +508,52 @@ describe('Index Components Unit Tests', () => {
       expect(factors).toHaveTextContent('Price');
       expect(factors).toHaveTextContent('+18');
       expect(factors).toHaveTextContent('90/100 × 20%');
+      // The factor breakdown is no longer a toggled drawer: score tiles are always shown.
+      expect(
+        screen.queryByRole('button', { name: /factor breakdown/i }),
+      ).not.toBeInTheDocument();
+
+      const artistTile = screen.getByTestId('score-tile-artist');
+      expect(artistTile).toHaveTextContent('Artist Fit');
+      expect(artistTile).toHaveTextContent('100');
+      expect(artistTile).toHaveTextContent('Strong');
+      const distanceTile = screen.getByTestId('score-tile-distance');
+      expect(distanceTile).toHaveTextContent('Distance Fit');
+      expect(distanceTile).toHaveTextContent('92');
+      const priceTile = screen.getByTestId('score-tile-price');
+      expect(priceTile).toHaveTextContent('Price Fit');
+      expect(priceTile).toHaveTextContent('90');
+
+      // Overall match dot sits on the 0-100 scale bar at the event's score
+      const dot = screen.getByTestId('overall-score-dot');
+      expect(dot.style.left).toBe(
+        `${MOCK_INDEX_ITEMS[0].personalScore?.score}%`,
+      );
+
+      // Venue & Logistics now lives in the hero's right column
+      const hero = screen.getByTestId('hero-header').closest('section');
+      expect(hero).toContainElement(screen.getByTestId('venue-logistics'));
+    });
+
+    it('puts the quick facts beside a short name and below a long one', () => {
+      const { rerender } = render(
+        <ConcertDetailClient event={MOCK_INDEX_ITEMS[0]} />,
+      );
+      expect(screen.getByTestId('hero-header').dataset.infoLayout).toBe(
+        'beside',
+      );
+
+      rerender(
+        <ConcertDetailClient
+          event={{
+            ...MOCK_INDEX_ITEMS[0],
+            headlinerName: 'Artist With A Much Longer Billing Name',
+          }}
+        />,
+      );
+      expect(screen.getByTestId('hero-header').dataset.infoLayout).toBe(
+        'below',
+      );
     });
 
     it('shows factor points in the match popover, and falls back to the venue link without a ticket URL', () => {
@@ -560,6 +606,18 @@ describe('Index Components Unit Tests', () => {
       expect(factors).toHaveTextContent('100/100 × 17%');
       expect(factors).toHaveTextContent('+6.5');
       expect(factors).toHaveTextContent('50/100 × 13%');
+      expect(screen.getByTestId('score-weight-artist')).toHaveTextContent(
+        '× 70% weight = 28 pts',
+      );
+      expect(screen.getByTestId('score-weight-distance')).toHaveTextContent(
+        '× 17% weight = 17 pts',
+      );
+      expect(screen.getByTestId('score-weight-price')).toHaveTextContent(
+        '× 13% weight = 6.5 pts',
+      );
+      expect(screen.getByTestId('score-sum')).toHaveTextContent(
+        '28 + 17 + 6.5 = 51.5% match',
+      );
     });
 
     it('uses homeLocation (with city centroid fallback) instead of hardcoded Denver and disambiguates duplicate festival dates', () => {

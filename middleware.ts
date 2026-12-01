@@ -51,8 +51,10 @@ export async function middleware(request: NextRequest) {
   });
 
   try {
-    // Validates the JWT with Supabase Auth and rotates tokens if expired.
-    await supabase.auth.getUser();
+    // Rotates the tokens only when they are expired or about to expire, so ordinary requests
+    // (including link prefetches) make no network call here. Pages still verify the user with
+    // getUser(); nothing in this middleware grants access.
+    await supabase.auth.getSession();
   } catch {
     // Never block a page render because the auth refresh failed.
   }

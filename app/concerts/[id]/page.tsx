@@ -1,3 +1,5 @@
+import { loadOwnPrices } from '@/lib/repositories/user-event-price-repository';
+import { applyOwnPrices } from '@/lib/prices/own-price';
 import React from 'react';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -11,8 +13,10 @@ import { SupabaseCatalogRepository } from '@/lib/repositories/catalog-repository
 import { scoreEventForUser } from '@/lib/recommendation/service';
 import { resolveVenueLink } from '@/lib/events/venue-link';
 import { isValidSpotifyArtistId } from '@/lib/spotify/embed';
-import { getHomeLocation, getViewerTimeZone } from '@/lib/location/server';
-import { getDiscoverDateWindows } from '@/lib/discover/dates';
+import { getHomeLocation } from '@/lib/location/server';
+import { deriveLocalDateFromInstant } from '@/lib/domain/value-objects';
+import { isValidTimeZone } from '@/lib/discover/dates';
+import { FALLBACK_TIMEZONE } from '@/lib/location/timezone';
 import { ConcertDetailClient } from '@/components/index/ConcertDetailClient';
 import { Header } from '@/components/index/Header';
 import type {
@@ -35,6 +39,8 @@ export default async function ConcertDetailPage({
   const { id } = await params;
   const supabase = await createClient();
   const catalogRepo = new SupabaseCatalogRepository(supabase);
+  // Started now so the sign-in check overlaps the event lookup.
+  const userPromise = getAuthenticatedUser();
 
   let eventDetail: CanonicalEventDetail | null = null;
   try {
@@ -73,22 +79,68 @@ export default async function ConcertDetailPage({
   const headlinerArtist =
     eventDetail.artists.find((a) => a.billingPosition === 'headliner') ??
     eventDetail.artists[0];
-  let headlinerSpotifyId: string | null = null;
-  if (
-    headlinerArtist &&
-    typeof catalogRepo.findArtistExternalIds === 'function'
-  ) {
+  const loadHeadlinerSpotifyId = async (): Promise<string | null> => {
+    // The event detail already carries the Spotify id when the catalog has one.
+    if (
+      !headlinerArtist ||
+      headlinerArtist.spotifyArtistId ||
+      typeof catalogRepo.findArtistExternalIds !== 'function'
+    ) {
+      return null;
+    }
     try {
       const ids = await catalogRepo.findArtistExternalIds(headlinerArtist.id);
-      headlinerSpotifyId =
+      return (
         ids.find(
           (e) =>
             e.provider === 'spotify' && isValidSpotifyArtistId(e.externalId),
-        )?.externalId ?? null;
+        )?.externalId ?? null
+      );
     } catch {
-      headlinerSpotifyId = null;
+      return null;
     }
-  }
+  };
+  const headlinerSpotifyIdPromise = loadHeadlinerSpotifyId();
+
+  const loadFestivalDays = async (eventId: string) => {
+    try {
+      return await catalogRepo.listFestivalDays(eventId);
+    } catch {
+      return [];
+    }
+  };
+  const festivalDaysPromise = loadFestivalDays(eventDetail.id);
+
+  const venueTimeZone = eventDetail.timezone;
+  const loadVenueEvents = async (
+    venueId: string | null | undefined,
+  ): Promise<CanonicalEventSummary[]> => {
+    if (!venueId) return [];
+    try {
+      // "Today" is the venue's local date; without a start date the past-show filter does nothing.
+      const nowIso = new Date().toISOString();
+      return await catalogRepo.listEvents({
+        venueId,
+        limit: 5,
+        fromDate: deriveLocalDateFromInstant(
+          nowIso,
+          venueTimeZone && isValidTimeZone(venueTimeZone)
+            ? venueTimeZone
+            : FALLBACK_TIMEZONE,
+        ),
+        excludePastShowtimes: true,
+        collapseFestivalDays: true,
+        referenceNowIso: nowIso,
+        status: ['scheduled', 'rescheduled'],
+        sortBy: 'date_asc',
+      });
+    } catch {
+      return []; // Related events are optional.
+    }
+  };
+  const venueEventsPromise = loadVenueEvents(eventDetail.venueId);
+
+  const headlinerSpotifyId = await headlinerSpotifyIdPromise;
 
   const summary: CanonicalEventSummary = {
     id: eventDetail.id,
@@ -154,9 +206,13 @@ export default async function ConcertDetailPage({
       : undefined,
   };
 
-  const user = await getAuthenticatedUser();
-  const home = await getHomeLocation(user?.id).catch(() => null);
-  let displayEvent: CanonicalEventSummary | ScoredEvent = summary;
+  const user = await userPromise;
+  const [home, ownPrices] = await Promise.all([
+    getHomeLocation(user?.id).catch(() => null),
+    loadOwnPrices(user?.id, supabase),
+  ]);
+  const [pricedSummary] = applyOwnPrices([summary], ownPrices);
+  let displayEvent: CanonicalEventSummary | ScoredEvent = pricedSummary;
   let affinityResolver: Awaited<
     ReturnType<typeof loadArtistAffinityResolver>
   > | null = null;
@@ -165,20 +221,19 @@ export default async function ConcertDetailPage({
     try {
       // Same scoring inputs as the home page / Discover: saved preferences, Spotify listening
       // (artists + genre taste), saved weights and the chosen home city.
-      const scored = await scoreEventForUser({
-        userId: user.id,
-        event: summary,
-        client: supabase,
-        locationOverride: home ? { lat: home.lat, lng: home.lng } : undefined,
-      });
+      const [scored, resolver] = await Promise.all([
+        scoreEventForUser({
+          userId: user.id,
+          event: pricedSummary,
+          client: supabase,
+          locationOverride: home ? { lat: home.lat, lng: home.lng } : undefined,
+        }),
+        loadArtistAffinityResolver(user.id, supabase, catalogRepo),
+      ]);
       if (scored) {
         displayEvent = scored;
       }
-      affinityResolver = await loadArtistAffinityResolver(
-        user.id,
-        supabase,
-        catalogRepo,
-      );
+      affinityResolver = resolver;
       displayEvent = annotateEventWithArtistAffinity(
         displayEvent,
         affinityResolver,
@@ -191,48 +246,22 @@ export default async function ConcertDetailPage({
     }
   }
 
-  let festivalDays: Array<{
-    id: string;
-    name: string;
-    localStartDate: string;
-  }> = [];
-  try {
-    festivalDays = await catalogRepo.listFestivalDays(eventDetail.id);
-  } catch {
-    festivalDays = [];
+  const [festivalDays, venueEvents] = await Promise.all([
+    festivalDaysPromise,
+    venueEventsPromise,
+  ]);
+
+  let relatedEvents: CanonicalEventSummary[] = venueEvents
+    .filter((e) => e.id !== summary.id)
+    .slice(0, 3);
+  if (affinityResolver) {
+    relatedEvents = annotateEventsWithArtistAffinity(
+      relatedEvents,
+      affinityResolver,
+    );
   }
 
-  let relatedEvents: CanonicalEventSummary[] = [];
-  if (eventDetail.venueId) {
-    try {
-      // Upcoming only: from today in the viewer's zone, and shows already started are out.
-      const now = new Date();
-      const today = getDiscoverDateWindows(
-        now,
-        await getViewerTimeZone(home),
-      ).today;
-      const venueEvents = await catalogRepo.listEvents({
-        venueId: eventDetail.venueId,
-        fromDate: today,
-        referenceNowIso: now.toISOString(),
-        limit: 5,
-        excludePastShowtimes: true,
-        collapseFestivalDays: true,
-        sortBy: 'date_asc',
-      });
-      relatedEvents = venueEvents
-        .filter((e) => e.id !== eventDetail.id)
-        .slice(0, 3);
-      if (affinityResolver) {
-        relatedEvents = annotateEventsWithArtistAffinity(
-          relatedEvents,
-          affinityResolver,
-        );
-      }
-    } catch {
-      // Ignore related events fetch errors
-    }
-  }
+  relatedEvents = applyOwnPrices(relatedEvents, ownPrices);
 
   const venueLink = resolveVenueLink({
     venueName: eventDetail.venue?.name,

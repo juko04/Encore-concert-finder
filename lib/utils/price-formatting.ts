@@ -23,8 +23,14 @@ export function formatEventPriceDisplay(event: {
   maxPrice?: number | null;
   currency?: string | null;
   eventKind?: string | null;
+  priceEntry?: { saved: number | null };
 }): string {
   const { minPrice, currency, eventKind } = event;
+
+  // A price the viewer typed in is always marked as theirs.
+  if (event.priceEntry?.saved != null) {
+    return `$${event.priceEntry.saved} USD (your price)`;
+  }
 
   // 1. Check for verified free admission or contradictory positive pricing on free events
   if (eventKind === 'free_event') {

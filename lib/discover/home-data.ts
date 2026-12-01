@@ -1,4 +1,6 @@
+import { applyOwnPrices, type OwnPrices } from '@/lib/prices/own-price';
 import type { CanonicalEventSummary } from '@/lib/domain/catalog';
+import { isValidCoordinatePair } from '@/lib/location/coordinates';
 import type { ICatalogRepository } from '@/lib/repositories/interfaces';
 import type { EventListFilters } from '@/lib/repositories/interfaces';
 import type { ScoredEvent } from '@/lib/recommendation/types';
@@ -156,7 +158,9 @@ export async function getDiscoverHomeData(options: {
    */
   homeRadiusMiles?: number | null;
   /** Marks artists the signed-in user likes on every row's lineup (see artist-affinity). */
-  artistAffinity?: ArtistAffinityResolver;
+  artistAffinity?: ArtistAffinityResolver | Promise<ArtistAffinityResolver>;
+  /** The viewer's saved ticket prices, shown on shows with no listed price. */
+  ownPrices?: OwnPrices | null | Promise<OwnPrices | null>;
   /** Viewer IANA timezone for "today" / weekend windows (cookie -> home city -> UTC). */
   timeZone?: string;
 }): Promise<DiscoverHomeData> {
@@ -185,9 +189,12 @@ export async function getDiscoverHomeData(options: {
     useRadius && typeof homeRadiusMiles === 'number'
       ? homeRadiusMiles
       : GUEST_REGION_RADIUS_MILES;
-  const regionHome = homeLocation
-    ? { lat: homeLocation.lat, lng: homeLocation.lng }
-    : null;
+  // Only a home with real coordinates can limit rows by distance; a city-only home keeps the
+  // unfiltered rows (the city row below still covers it).
+  const regionHome =
+    homeLocation && isValidCoordinatePair(homeLocation.lat, homeLocation.lng)
+      ? { lat: homeLocation.lat as number, lng: homeLocation.lng as number }
+      : null;
 
   const list = async (
     extra: EventListFilters,
@@ -231,6 +238,30 @@ export async function getDiscoverHomeData(options: {
           )
         : Promise.resolve([] as CanonicalEventSummary[]);
 
+  const poolPromise = safe(
+    'pool',
+    () => list({ limit: POOL_LIMIT }),
+    [] as CanonicalEventSummary[],
+  );
+  // City rows only depend on the pool, so they start without waiting for the other rows.
+  // Cities are derived from where the catalog actually has shows, not a hard-coded region.
+  const cityPromise = poolPromise.then(async (events) => {
+    const cities = topByCount(
+      events.map((e) => e.city),
+      2,
+    );
+    const lists = await Promise.all(
+      cities.map(({ name }) =>
+        safe(
+          `city ${name}`,
+          () => list({ city: name, limit: ROW_LIMIT * 4 }),
+          [] as CanonicalEventSummary[],
+        ),
+      ),
+    );
+    return { cities, lists };
+  });
+
   const [
     personalized,
     pool,
@@ -266,11 +297,7 @@ export async function getDiscoverHomeData(options: {
           EMPTY_PERSONALIZED,
         )
       : Promise.resolve(EMPTY_PERSONALIZED),
-    safe(
-      'pool',
-      () => list({ limit: POOL_LIMIT }),
-      [] as CanonicalEventSummary[],
-    ),
+    poolPromise,
     safe(
       'weekend',
       () =>
@@ -382,6 +409,19 @@ export async function getDiscoverHomeData(options: {
     ? `Within ${regionRadius} miles of ${homeLocation.city}`
     : undefined;
 
+  // Personal picks lead the page whenever there are any; nearby shows follow.
+  const picked = personalized.picked;
+  const pickedRow = takeFresh(picked);
+  if (pickedRow.length > 0) {
+    rows.push({
+      id: 'picked',
+      title: 'Picked for you',
+      subtitle: 'Based on your artists and preferences',
+      events: pickedRow,
+      seeAllHref: '/search',
+    });
+  }
+
   const nearEvents = await nearPromise;
   const nearRow = takeFresh(nearEvents);
   if (useRadius && homeLocation && nearRow.length > 0) {
@@ -400,18 +440,6 @@ export async function getDiscoverHomeData(options: {
       subtitle: 'Shows in your city',
       events: nearRow,
       seeAllHref: search({ city: homeLocation.city }),
-    });
-  }
-
-  const picked = personalized.picked;
-  const pickedRow = takeFresh(picked);
-  if (pickedRow.length > 0) {
-    rows.push({
-      id: 'picked',
-      title: 'Picked for you',
-      subtitle: 'Based on your artists and preferences',
-      events: pickedRow,
-      seeAllHref: '/search',
     });
   }
 
@@ -493,21 +521,7 @@ export async function getDiscoverHomeData(options: {
     });
   }
 
-  // City rows are derived from where the catalog actually has shows, not from
-  // a hard-coded region.
-  const topCities = topByCount(
-    pool.map((e) => e.city),
-    2,
-  );
-  const cityRows = await Promise.all(
-    topCities.map(({ name }) =>
-      safe(
-        `city ${name}`,
-        () => list({ city: name, limit: ROW_LIMIT * 4 }),
-        [] as CanonicalEventSummary[],
-      ),
-    ),
-  );
+  const { cities: topCities, lists: cityRows } = await cityPromise;
   topCities.forEach(({ name }, i) => {
     const cityRow = takeFresh(cityRows[i]);
     if (cityRow.length > 0) {
@@ -549,10 +563,18 @@ export async function getDiscoverHomeData(options: {
     .slice(0, 8)
     .map((g) => ({ label: g, href: search({ genre: g }) }));
 
-  const affinity = options.artistAffinity;
+  const affinity = await options.artistAffinity;
   if (affinity) {
     for (const row of rows) {
       row.events = annotateEventsWithArtistAffinity(row.events, affinity);
+    }
+  }
+
+  // Applied after the rows are chosen, so "free" and "under $X" rows stay source prices only.
+  const ownPrices = await options.ownPrices;
+  if (ownPrices) {
+    for (const row of rows) {
+      row.events = applyOwnPrices(row.events, ownPrices);
     }
   }
 
