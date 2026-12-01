@@ -2,6 +2,7 @@ import { loadOwnPrices } from '@/lib/repositories/user-event-price-repository';
 import { applyOwnPrices } from '@/lib/prices/own-price';
 import React, { cache } from 'react';
 import type { Metadata } from 'next';
+import { FESTIVAL_BILL_MIN_ARTISTS, isFestivalKind } from '@/lib/events/lineup';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { loadArtistAffinityResolver } from '@/lib/recommendation/artist-affinity-server';
@@ -71,9 +72,16 @@ export async function generateMetadata({
   const { id } = await params;
   const event = await loadConcertDetail(id);
   if (!event) return { title: 'Concert not found' };
-  const headliner =
-    event.artists.find((a) => a.billingPosition === 'headliner')?.name ??
-    event.name;
+  // Same rule as the page title (toIndexEventItem): billed headliner, else the first act on a
+  // small bill, else the event name (festivals and festival-sized bills).
+  const isFestival =
+    isFestivalKind(event.eventKind) ||
+    event.artists.length >= FESTIVAL_BILL_MIN_ARTISTS;
+  const headliner = isFestival
+    ? event.name
+    : (event.artists.find((a) => a.billingPosition === 'headliner')?.name ??
+      event.artists[0]?.name ??
+      event.name);
   const date = formatMetadataDate(event.localStartDate);
   const venue = event.venue?.name;
   const title = [headliner, venue, date].filter(Boolean).join(' · ');

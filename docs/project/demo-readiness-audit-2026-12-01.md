@@ -63,8 +63,8 @@ data size and can wait.
 | U1 | **Prices print unformatted**: `$55.3`, `$24.02`, `$14.13`; ranges as `$24.02–$89.5`; free shows as `Free ($0)`. 249 upcoming shows have prices with cents. | In `formatIndexPrice` (`components/index/formatters.ts`) format amounts with `Intl.NumberFormat` (whole dollars when the amount is whole, otherwise 2 decimals, or round to whole dollars for cards). Show `Free`. | 30 min + tests |
 | U2 | **"Mixed" is the most common genre badge** on the homepage (18 cards). Causes: artist sub-genres become a second label (Oliver Hazard: `Folk` + `Alternative Folk`; Soccer Mommy: `Alternative` + `Indie Pop`) and Ticketmaster's placeholder `Rock` + `Pop` on unclassified artists (Pig Destroyer, Black Breath). | In `lib/genres/catalog-genres.ts`, for small bills use the event genre, then the headliner's first genre, before falling back to "Mixed". Treat the exact `Rock`+`Pop` pair as unknown. | 1 hr + tests |
 | U3 | City picker in the header is an **empty pill** until JavaScript loads (label is `' '` before mount). | Render "Set your city" as the pre-mount label, then switch to `Near: …` after mount. | 10 min |
-| U4 | Done: coordinates and timezone rows removed in PR #25; signed-out visitors now see a "Sign in to see your match" panel instead of empty space, and "Age policy: Not listed" is hidden |
-| U6 | Done: title template (`%s · Encore`), titles on search, calendar, saved, preferences, taste and sign-in; concert tabs read "Headliner · Venue · Fri, Dec 4"; Open Graph site defaults and per-concert preview text/image |
+| U4 | Done: coordinates and timezone rows removed in PR #25; signed-out visitors now see a "Sign in to see your match" panel instead of empty space, and "Age policy: Not listed" is hidden; the "Timezone: …" line was removed in the follow-up PR |
+| U6 | Done: title template (`%s · Encore`), titles on search, calendar, saved, preferences, taste and sign-in; concert tabs read "Headliner · Venue · Fri, Dec 4"; Open Graph site defaults and per-concert preview text/image. Follow-up: unbilled shows are titled by their first act, the same as the page |
 | U7 | Done: branded `app/not-found.tsx` (unknown routes return HTTP 404) and `app/error.tsx` with retry. A missing concert still returns HTTP 200 because its loading screen streams first (unchanged from `main`) |
 | A1 | Done on light pages: text-sized `text-zinc-400` → `text-zinc-500` (`zinc-600` on grey chips), including calendar out-of-month days; icons and dark `/discover` and `/hub` unchanged. axe shows no violations on locally built `/`, `/search`, `/calendar`, `/saved`, `/login`, `/preferences` and the 404 page (without catalog data) |
 | U5 | Search results grid: each card is very tall (16:9 image across half the content width), so only 2 results show above the fold at 1366px. "Check ticket prices" is in a monospace font. | 3 columns at `xl`, or a shorter image (`aspect-[2/1]`); use the normal font for the price line. | 20 min |
@@ -99,6 +99,10 @@ data size and can wait.
 | A2 | Dropdown labels fixed in PR #25; search box and custom date inputs labelled on `claude/brave-mccarthy-rckxia` |
 | A3 | Fixed on `claude/brave-mccarthy-rckxia` (results column is a labelled `<section>`) |
 | S1 | Fixed on `claude/brave-mccarthy-rckxia` (`getAuthenticatedUser` wrapped in React `cache()`; the root layout and page now share one auth check) |
+
+Found on production after PR #31 and fixed in the follow-up: greyed-out guest-only buttons
+(`GuestGate`, from PR #25) had no accessible name (axe `aria-command-name`); they now take the
+control's text or `aria-label`, falling back to the sign-in message.
 
 ## Suggested order
 

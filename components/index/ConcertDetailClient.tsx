@@ -320,11 +320,6 @@ export function ConcertDetailClient({
                     <div className="text-[19px] font-bold leading-tight text-zinc-900">
                       {formatIndexEventDate(event)}
                     </div>
-                    {event.timezone && (
-                      <div className="text-[13px] text-zinc-500">
-                        Timezone: {event.timezone}
-                      </div>
-                    )}
                   </div>
                 </div>
 

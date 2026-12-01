@@ -50,4 +50,31 @@ describe('GuestGate', () => {
     fireEvent.keyDown(gate, { key: 'Escape' });
     expect(tip.className).toContain('invisible');
   });
+
+  it('gives the greyed-out control an accessible name', () => {
+    renderGate(false);
+    expect(screen.getByTestId('guest-gate').getAttribute('aria-label')).toBe(
+      'Favorite',
+    );
+  });
+
+  it('names an icon-only control by its aria-label, else by the message', () => {
+    render(
+      <ViewerProvider isAuthenticated={false}>
+        <GuestGate message="Sign in to save this show">
+          <button type="button" aria-label="Save show">
+            <svg />
+          </button>
+        </GuestGate>
+        <GuestGate message="Sign in to get alerts">
+          <button type="button">
+            <svg />
+          </button>
+        </GuestGate>
+      </ViewerProvider>,
+    );
+    const [first, second] = screen.getAllByTestId('guest-gate');
+    expect(first.getAttribute('aria-label')).toBe('Save show');
+    expect(second.getAttribute('aria-label')).toBe('Sign in to get alerts');
+  });
 });
