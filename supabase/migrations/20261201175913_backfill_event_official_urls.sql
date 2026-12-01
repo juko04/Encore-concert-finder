@@ -1,5 +1,9 @@
 -- Backfill events.official_url with the show's page on the venue/promoter website.
 --
+-- Renamed from 20261127010000 to match the version recorded when it was applied to the hosted
+-- database (2026-12-01). The evidence tag 'backfill-20261127010000' is kept so rows match across
+-- environments. Re-running is a no-op: only empty official_url values are filled.
+--
 -- Venue and promoter scrapers already store that page as event_sources.source_url, but
 -- event_sources is service-role only, so public pages could not link to it and fell back to a web
 -- search. New syncs now write official_url directly (lib/events/official-url.ts); this fills the
