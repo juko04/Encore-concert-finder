@@ -129,6 +129,7 @@ export default async function ConcertDetailPage({
             : FALLBACK_TIMEZONE,
         ),
         excludePastShowtimes: true,
+        collapseFestivalDays: true,
         referenceNowIso: nowIso,
         status: ['scheduled', 'rescheduled'],
         sortBy: 'date_asc',
@@ -266,6 +267,7 @@ export default async function ConcertDetailPage({
     venueName: eventDetail.venue?.name,
     city: eventDetail.venue?.city ?? eventDetail.city,
     region: eventDetail.venue?.region ?? eventDetail.region,
+    officialUrl: eventDetail.officialUrl,
     venueWebsite: eventDetail.venue?.website,
     sourceUrls: eventDetail.sources.map((s) => s.sourceUrl),
   });

@@ -15,6 +15,8 @@ import React, { useState, useMemo } from 'react';
 import type { VenueLink } from '@/lib/events/venue-link';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { GuestGate } from '@/components/auth/GuestGate';
+import { MatchScore } from './MatchScore';
 import type { IndexEventItem } from './types';
 import { toIndexEventItem } from './types';
 import type { CanonicalEventSummary } from '@/lib/domain/catalog';
@@ -22,6 +24,7 @@ import type { ScoredEvent } from '@/lib/recommendation/types';
 import {
   formatIndexEventDate,
   formatFestivalRange,
+  formatIndexPrice,
   getVerifiedAvailabilityBadge,
   hasRealMatchScore,
 } from './formatters';
@@ -49,8 +52,6 @@ import {
   CalendarIcon,
   MapPinIcon,
   TicketIcon,
-  SparklesIcon,
-  AlertCircleIcon,
   ArrowUpRightIcon,
   StarIcon,
   BanIcon,
@@ -103,11 +104,22 @@ export function ConcertDetailClient({
 
   const [preferences, setPreferences] = useState(initialPreferences);
   const router = useRouter();
+  const knownPrice = formatIndexPrice(
+    event.minPrice,
+    event.maxPrice,
+    event.currency,
+    event.eventKind,
+    null,
+  );
+  // "Get tickets · $25" when a price is listed; nothing when it is not.
+  const ticketPriceSuffix =
+    knownPrice !== 'Price TBA' && knownPrice !== 'Free'
+      ? ` · ${knownPrice}`
+      : '';
 
   const isPersonalized = hasRealMatchScore(event.personalScore);
   const score = event.personalScore?.score ?? 50;
   const isDisliked = Boolean(event.personalScore?.isDisliked);
-  const isFavorite = Boolean(event.personalScore?.isFavorite);
 
   const statusBadge = getVerifiedAvailabilityBadge(
     event.inventoryStatus,
@@ -191,15 +203,27 @@ export function ConcertDetailClient({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900"
           >
             <ArrowLeftIcon className="h-3.5 w-3.5" />
-            <span>Back to Concerts</span>
+            <span>Back</span>
           </button>
         ) : (
           <Link
             href={backHref}
+            onClick={(e) => {
+              // Return to wherever the visitor came from inside Encore (search with its filters,
+              // a home row, the calendar). A direct visit or outside link falls back to href.
+              if (
+                typeof window !== 'undefined' &&
+                window.history.length > 1 &&
+                document.referrer.startsWith(window.location.origin)
+              ) {
+                e.preventDefault();
+                router.back();
+              }
+            }}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900"
           >
             <ArrowLeftIcon className="h-3.5 w-3.5" />
-            <span>Back to Concerts</span>
+            <span>Back</span>
           </Link>
         )}
 
@@ -234,22 +258,8 @@ export function ConcertDetailClient({
                 inferred={event.genresInferred}
               />
 
-              {isPersonalized ? (
-                isDisliked ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">
-                    <AlertCircleIcon className="h-3.5 w-3.5" />
-                    <span>Suppressed (Disliked Artist)</span>
-                  </span>
-                ) : isFavorite ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                    <SparklesIcon className="h-3.5 w-3.5 text-amber-600" />
-                    <span>Favorite Artist · {score}% Match</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
-                    <span>{score}% Personalized Match</span>
-                  </span>
-                )
+              {isPersonalized && event.personalScore ? (
+                <MatchScore personalScore={event.personalScore} size="md" />
               ) : null}
 
               {reviewsDemo && (
@@ -375,7 +385,10 @@ export function ConcertDetailClient({
                 rel="noopener noreferrer"
                 className="shadow-xs inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white transition-transform duration-150 ease-out hover:bg-zinc-800 active:scale-[0.97]"
               >
-                <span>{isSoldOut ? 'Ticket site' : 'Official Tickets'}</span>
+                <span>
+                  {isSoldOut ? 'Ticket site' : 'Get tickets'}
+                  {!isSoldOut && ticketPriceSuffix}
+                </span>
                 <ArrowUpRightIcon className="h-4 w-4" />
               </a>
             ) : isCancelled ? (
@@ -405,9 +418,9 @@ export function ConcertDetailClient({
                 </a>
                 <p className="text-center text-[11px] text-zinc-500">
                   {venueLink.kind === 'event_page'
-                    ? 'No direct ticket link · opens the venue listing'
+                    ? `Opens this show on ${linkHost(venueLink.url)}`
                     : venueLink.kind === 'venue_website'
-                      ? 'No direct ticket link · opens the venue website'
+                      ? `Opens ${linkHost(venueLink.url)}`
                       : 'No ticket link or venue website on file'}
                 </p>
               </div>
@@ -417,37 +430,49 @@ export function ConcertDetailClient({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => toggleSave(event.id, headlinerName)}
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-all duration-150 ease-out active:scale-[0.97] ${
-                isSaved(event.id)
-                  ? 'shadow-2xs border-rose-200 bg-rose-50 text-rose-700'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
-              }`}
+            <GuestGate
+              message="Sign in to save this show to your watchlist"
+              className="w-full"
             >
-              <HeartIcon className="h-4 w-4" filled={isSaved(event.id)} />
-              <span>
-                {isSaved(event.id) ? 'Saved to Watchlist' : 'Add to Watchlist'}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => toggleSave(event.id, headlinerName)}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-all duration-150 ease-out active:scale-[0.97] ${
+                  isSaved(event.id)
+                    ? 'shadow-2xs border-rose-200 bg-rose-50 text-rose-700'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                }`}
+              >
+                <HeartIcon className="h-4 w-4" filled={isSaved(event.id)} />
+                <span>
+                  {isSaved(event.id)
+                    ? 'Saved to Watchlist'
+                    : 'Add to Watchlist'}
+                </span>
+              </button>
+            </GuestGate>
 
-            <button
-              type="button"
-              onClick={() => toggleAlert(event.id, headlinerName)}
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-all duration-150 ease-out active:scale-[0.97] ${
-                hasAlert(event.id)
-                  ? 'shadow-2xs border-violet-200 bg-violet-50 text-violet-700'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
-              }`}
+            <GuestGate
+              message="Sign in to get alerts when tickets change"
+              className="w-full"
             >
-              <BellIcon className="h-4 w-4" filled={hasAlert(event.id)} />
-              <span>
-                {hasAlert(event.id)
-                  ? 'Ticket Alerts Active'
-                  : 'Enable Ticket Alerts'}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => toggleAlert(event.id, headlinerName)}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-all duration-150 ease-out active:scale-[0.97] ${
+                  hasAlert(event.id)
+                    ? 'shadow-2xs border-violet-200 bg-violet-50 text-violet-700'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                }`}
+              >
+                <BellIcon className="h-4 w-4" filled={hasAlert(event.id)} />
+                <span>
+                  {hasAlert(event.id)
+                    ? 'Ticket Alerts Active'
+                    : 'Enable Ticket Alerts'}
+                </span>
+              </button>
+            </GuestGate>
 
             {event.presaleDate && (
               <div className="rounded-lg border border-violet-100 bg-violet-50/60 p-2.5 text-[11px] text-violet-800">
@@ -490,17 +515,6 @@ export function ConcertDetailClient({
                     Set your location to see how far away this is.
                   </span>
                   <SetLocationButton />
-                </div>
-              )}
-
-              {event.lat != null && event.lng != null && (
-                <div>
-                  <span className="font-semibold text-zinc-800">
-                    Coordinates:{' '}
-                  </span>
-                  <span className="font-mono text-[13px] text-zinc-500">
-                    {event.lat.toFixed(4)}, {event.lng.toFixed(4)}
-                  </span>
                 </div>
               )}
 
@@ -624,15 +638,12 @@ export function ConcertDetailClient({
           </div>
         )}
 
-        {/* Lineup & Billing Details with Preference Modifiers */}
+        {/* Lineup with Preference Modifiers */}
         <div className="shadow-xs space-y-4 rounded-3xl border border-zinc-200/90 bg-white p-6">
-          <h2 className="text-base font-bold text-zinc-900">
-            Lineup & Billing Details
-          </h2>
+          <h2 className="text-base font-bold text-zinc-900">Lineup</h2>
           <p className="text-xs text-zinc-500">
-            Manage your artist affinity. Favoriting a headliner ensures high
-            priority; ignoring a headliner hides the show from your
-            recommendations.
+            Tell Encore who you want to see. Favorite a headliner to rank their
+            shows first; ignore one to hide their shows.
           </p>
 
           <div className="space-y-3 pt-2">
@@ -654,83 +665,93 @@ export function ConcertDetailClient({
                       <span className="text-sm font-semibold text-zinc-900">
                         {artist.name}
                       </span>
-                      <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-600">
-                        {partners ? 'B2B set' : artist.billingPosition}
-                      </span>
+                      {(partners ||
+                        artist.billingPosition === 'headliner' ||
+                        artist.billingPosition === 'support') && (
+                        <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                          {partners
+                            ? 'B2B set'
+                            : artist.billingPosition === 'headliner'
+                              ? 'Headliner'
+                              : 'Support'}
+                        </span>
+                      )}
                       {currentPref && (
                         <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
                           {currentPref.level}
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">
-                      {partners
-                        ? `Playing back to back with ${partners.join(' and ')}`
-                        : artist.billingPosition === 'headliner'
-                          ? 'Primary performer / headliner'
-                          : artist.billingPosition === 'support'
-                            ? 'Touring support act'
-                            : 'Lineup performer'}
-                    </p>
+                    {partners && (
+                      <p className="mt-0.5 text-xs text-zinc-400">
+                        {`Playing back to back with ${partners.join(' and ')}`}
+                      </p>
+                    )}
                   </div>
 
                   {/* Quick Preference Buttons */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handlePreferenceChange(
-                          artistId,
-                          artist.name,
-                          'favorite',
-                        )
-                      }
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                        currentPref?.level === 'favorite'
-                          ? 'border-amber-300 bg-amber-50 text-amber-800'
-                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
-                      }`}
-                    >
-                      <StarIcon
-                        className="h-3 w-3"
-                        filled={currentPref?.level === 'favorite'}
-                      />
-                      <span>Favorite</span>
-                    </button>
+                  <GuestGate message="Sign in to save your choice" align="end">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePreferenceChange(
+                            artistId,
+                            artist.name,
+                            'favorite',
+                          )
+                        }
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                          currentPref?.level === 'favorite'
+                            ? 'border-amber-300 bg-amber-50 text-amber-800'
+                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                        }`}
+                      >
+                        <StarIcon
+                          className="h-3 w-3"
+                          filled={currentPref?.level === 'favorite'}
+                        />
+                        <span>Favorite</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handlePreferenceChange(artistId, artist.name, 'like')
-                      }
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                        currentPref?.level === 'like'
-                          ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
-                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
-                      }`}
-                    >
-                      <HeartIcon
-                        className="h-3 w-3"
-                        filled={currentPref?.level === 'like'}
-                      />
-                      <span>Like</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePreferenceChange(artistId, artist.name, 'like')
+                        }
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                          currentPref?.level === 'like'
+                            ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                        }`}
+                      >
+                        <HeartIcon
+                          className="h-3 w-3"
+                          filled={currentPref?.level === 'like'}
+                        />
+                        <span>Like</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handlePreferenceChange(artistId, artist.name, 'ignore')
-                      }
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
-                        currentPref?.level === 'ignore'
-                          ? 'border-rose-300 bg-rose-50 text-rose-800'
-                          : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
-                      }`}
-                    >
-                      <BanIcon className="h-3 w-3" />
-                      <span>Ignore</span>
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePreferenceChange(
+                            artistId,
+                            artist.name,
+                            'ignore',
+                          )
+                        }
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${
+                          currentPref?.level === 'ignore'
+                            ? 'border-rose-300 bg-rose-50 text-rose-800'
+                            : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100'
+                        }`}
+                      >
+                        <BanIcon className="h-3 w-3" />
+                        <span>Ignore</span>
+                      </button>
+                    </div>
+                  </GuestGate>
                 </div>
               );
             })}
@@ -772,4 +793,13 @@ export function ConcertDetailClient({
       <UndoToast undoStack={undoStack} onUndo={undo} />
     </div>
   );
+}
+
+/** "velvetelklounge.com" from a full URL, for link captions. */
+function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'the venue site';
+  }
 }
