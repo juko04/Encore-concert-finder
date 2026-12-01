@@ -3,6 +3,7 @@
 import { BillingName } from '@/components/index/BillingName';
 import { isSameBilling } from '@/lib/events/back-to-back';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
+import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import type { IndexEventItem } from './types';
@@ -88,9 +89,7 @@ export function EventCard({
   const isCancelled = event.inventoryStatus === 'cancelled';
 
   const headlinerName = event.headlinerName || event.title;
-  const supportActs = (event.artists || []).filter(
-    (a) => a.name !== headlinerName && a.billingPosition !== 'headliner',
-  );
+  const supportActs = artistsBelowTitle(event, headlinerName);
 
   const accent = getArtistAccent(headlinerName);
   const detailUrl = href || `/concerts/${event.id}`;
@@ -263,6 +262,7 @@ export function EventCard({
 
           <SupportActsLine
             acts={supportActs}
+            prefix={isFestivalKind(event.eventKind) ? 'Featuring' : 'with'}
             className="mt-0.5 line-clamp-1 text-xs text-zinc-500"
           />
 

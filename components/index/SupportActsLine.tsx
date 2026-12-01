@@ -17,22 +17,24 @@ const LEVEL_LABEL: Record<ArtistAffinity['level'], string> = {
 };
 
 /**
- * "with A, B, C" lineup text. Artists the user likes are listed first (highest rated first) and
- * marked with a heart; the rest keep their billing order. Plain text for guests.
+ * "with A, B, C" (or "Featuring …") lineup text. Artists the user likes are listed first (highest
+ * rated, then most listened) and marked with a heart; the rest keep their order. Plain for guests.
  */
 export function SupportActsLine({
   acts,
   className,
+  prefix = 'with',
 }: {
   acts: readonly SupportAct[];
   className?: string;
+  prefix?: string;
 }) {
   const visibleActs = acts.filter((a) => Boolean(a.name?.trim()));
   if (visibleActs.length === 0) return null;
   const sorted = sortArtistsByAffinity(visibleActs);
   return (
     <p className={className} data-testid="support-acts">
-      with{' '}
+      {prefix}{' '}
       {sorted.map((a, i) => {
         const label = a.affinity
           ? (LEVEL_LABEL[a.affinity.level] ?? 'an artist you like')

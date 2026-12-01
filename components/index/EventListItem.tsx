@@ -2,6 +2,7 @@
 
 import { BillingName } from '@/components/index/BillingName';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
+import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
 import React from 'react';
 import Link from 'next/link';
 import type { IndexEventItem } from './types';
@@ -46,9 +47,7 @@ export function EventListItem({
 
   const headlinerName = event.headlinerName || event.title;
 
-  const supportActs = (event.artists || []).filter(
-    (a) => a.name !== headlinerName && a.billingPosition !== 'headliner',
-  );
+  const supportActs = artistsBelowTitle(event, headlinerName);
 
   const statusBadge = getVerifiedAvailabilityBadge(
     event.inventoryStatus,
@@ -114,6 +113,7 @@ export function EventListItem({
 
           <SupportActsLine
             acts={supportActs}
+            prefix={isFestivalKind(event.eventKind) ? 'Featuring' : 'with'}
             className="line-clamp-1 text-[11px] text-zinc-500"
           />
 

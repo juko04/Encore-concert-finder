@@ -1,6 +1,8 @@
 'use client';
 
 import { SupportActsLine } from '@/components/index/SupportActsLine';
+import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
+import { sortArtistsByAffinity } from '@/lib/recommendation/artist-affinity';
 import { GenreBadge } from './GenreBadge';
 import { isReviewsDemoEnabled } from '@/lib/reviews-demo/guard';
 import {
@@ -109,9 +111,7 @@ export function ConcertDetailClient({
   const isCancelled = event.inventoryStatus === 'cancelled';
 
   const headlinerName = event.headlinerName || event.title;
-  const supportActs = (event.artists || []).filter(
-    (a) => a.name !== headlinerName && a.billingPosition !== 'headliner',
-  );
+  const supportActs = artistsBelowTitle(event, headlinerName);
 
   const distanceDetails = homeLocation
     ? eventDistanceDetails(
@@ -133,8 +133,13 @@ export function ConcertDetailClient({
   // Short names put the date/venue/price block beside the name; long names drop it below, with
   // the same fonts and item layout either way.
   const infoBeside = headlinerName.length <= 14;
-  const headlinerArtist =
-    event.artists.find((a) => a.name === headlinerName) ?? event.artists[0];
+  // A festival's player features the viewer's top artist on the bill, else the first listed.
+  const isFestival = isFestivalKind(event.eventKind);
+  const ranked = isFestival ? sortArtistsByAffinity(supportActs) : [];
+  const headlinerArtist = isFestival
+    ? (ranked.find((a) => isValidSpotifyArtistId(a.spotifyArtistId)) ??
+      ranked[0])
+    : (event.artists.find((a) => a.name === headlinerName) ?? event.artists[0]);
   const hasListen =
     Boolean(event.spotifyPreviewTrack) ||
     isValidSpotifyArtistId(headlinerArtist?.spotifyArtistId);
@@ -145,7 +150,7 @@ export function ConcertDetailClient({
     event.artists.map((a) => a.name),
   );
   const listenName =
-    isBackToBack(headlinerName) && headlinerArtist
+    (isFestival || isBackToBack(headlinerName)) && headlinerArtist
       ? headlinerArtist.name
       : headlinerName;
 
@@ -270,6 +275,9 @@ export function ConcertDetailClient({
 
                 <SupportActsLine
                   acts={supportActs}
+                  prefix={
+                    isFestivalKind(event.eventKind) ? 'Featuring' : 'with'
+                  }
                   className="mt-1 text-base font-medium text-zinc-600"
                 />
 

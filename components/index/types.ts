@@ -6,7 +6,7 @@ import type {
   StartTimePrecision,
 } from '@/lib/domain/catalog';
 import type { ScoredEvent } from '@/lib/recommendation/types';
-import { FESTIVAL_BILL_MIN_ARTISTS } from '@/lib/events/lineup';
+import { FESTIVAL_BILL_MIN_ARTISTS, isFestivalKind } from '@/lib/events/lineup';
 import { toFactorDetail } from './factor-detail';
 import { findBackToBackSets } from '@/lib/events/back-to-back';
 import type { ArtistAffinity } from '@/lib/recommendation/artist-affinity';
@@ -246,8 +246,9 @@ function mapCanonicalToIndexBase(
   | 'factors'
 > {
   const palette = getDeterministicPalette(canonical.id || canonical.title);
-  // A festival-sized bill has no single headliner: the card is titled by the event itself (the
-  // event-named pseudo-artist is dropped from lineups, see lib/events/lineup.ts).
+  // A festival, or any festival-sized bill, has no single headliner: the card is titled by the
+  // event itself (the event-named pseudo-artist is dropped from lineups, see lib/events/lineup.ts).
+  const isFestival = isFestivalKind(canonical.eventKind);
   const isFestivalBill =
     (canonical.artists?.length ?? 0) >= FESTIVAL_BILL_MIN_ARTISTS;
   const headliner =
@@ -264,8 +265,9 @@ function mapCanonicalToIndexBase(
   return {
     id: canonical.id,
     title: canonical.title,
-    headlinerName:
-      headlineSet?.join(' b2b ') || headliner?.name || canonical.title,
+    headlinerName: isFestival
+      ? canonical.title
+      : headlineSet?.join(' b2b ') || headliner?.name || canonical.title,
     artists: (canonical.artists || []).map((a) => ({
       id: a.id,
       name: a.name,
