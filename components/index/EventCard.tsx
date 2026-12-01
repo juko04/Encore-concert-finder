@@ -1,12 +1,15 @@
 'use client';
 
+import { TicketPrice } from '@/components/prices/TicketPrice';
+import { BillingName } from '@/components/index/BillingName';
+import { isSameBilling } from '@/lib/events/back-to-back';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
+import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import type { IndexEventItem } from './types';
 import {
   formatIndexEventDate,
-  formatIndexPrice,
   getVerifiedAvailabilityBadge,
   hasRealMatchScore,
   formatMatchScoreLabel,
@@ -86,9 +89,7 @@ export function EventCard({
   const isCancelled = event.inventoryStatus === 'cancelled';
 
   const headlinerName = event.headlinerName || event.title;
-  const supportActs = (event.artists || []).filter(
-    (a) => a.name !== headlinerName && a.billingPosition !== 'headliner',
-  );
+  const supportActs = artistsBelowTitle(event, headlinerName);
 
   const accent = getArtistAccent(headlinerName);
   const detailUrl = href || `/concerts/${event.id}`;
@@ -249,21 +250,23 @@ export function EventCard({
 
         {/* Primary Content: Event Title & Headliner */}
         <div className="mb-4">
+          {/* after:inset-0 stretches this link over the whole card; other controls sit above it */}
           <Link
             href={detailUrl}
-            className="focus-visible:outline-hidden rounded-sm focus-visible:ring-2 focus-visible:ring-zinc-900"
+            className="focus-visible:outline-hidden rounded-sm after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-zinc-900"
           >
             <h3 className="text-lg font-semibold leading-snug text-zinc-900 transition-colors group-hover:text-zinc-700">
-              {headlinerName}
+              <BillingName name={headlinerName} />
             </h3>
           </Link>
 
           <SupportActsLine
             acts={supportActs}
-            className="mt-0.5 line-clamp-1 text-xs text-zinc-500"
+            prefix={isFestivalKind(event.eventKind) ? 'Featuring' : 'with'}
+            className={`mt-0.5 text-xs text-zinc-500 ${isFestivalKind(event.eventKind) ? 'line-clamp-2' : 'line-clamp-1'}`}
           />
 
-          {event.title && event.title !== headlinerName && (
+          {event.title && !isSameBilling(event.title, headlinerName) && (
             <p className="mt-1 line-clamp-1 text-xs italic text-zinc-400">
               {event.title}
             </p>
@@ -297,15 +300,10 @@ export function EventCard({
           </div>
 
           <div className="flex items-center justify-between pt-1">
-            <span className="font-mono text-sm font-semibold tabular-nums text-zinc-900">
-              {formatIndexPrice(
-                event.minPrice,
-                event.maxPrice,
-                event.currency,
-                event.eventKind,
-                event.ticketUrl,
-              )}
-            </span>
+            <TicketPrice
+              event={{ ...event, headlinerName }}
+              className="font-mono text-sm font-semibold tabular-nums text-zinc-900"
+            />
 
             {event.ageRestriction &&
               event.ageRestriction.toLowerCase() !== 'all ages' && (
@@ -339,7 +337,7 @@ export function EventCard({
       <div className="flex items-center justify-between border-t border-zinc-100 bg-zinc-50/60 px-5 py-2.5 text-xs font-medium text-zinc-600 transition-colors group-hover:bg-zinc-50 group-hover:text-zinc-900">
         <Link
           href={detailUrl}
-          className="focus-visible:outline-hidden inline-flex items-center gap-1.5 hover:underline"
+          className="focus-visible:outline-hidden relative z-10 inline-flex items-center gap-1.5 hover:underline"
         >
           <span>View Details & Guide</span>
           <ArrowRightIcon className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-0.5" />
@@ -351,7 +349,7 @@ export function EventCard({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className={`font-mono text-[11px] transition-colors ${
+            className={`relative z-10 font-mono text-[11px] transition-colors ${
               isSoldOut
                 ? 'font-semibold text-rose-600 hover:text-rose-800'
                 : 'text-zinc-400 hover:text-zinc-800'

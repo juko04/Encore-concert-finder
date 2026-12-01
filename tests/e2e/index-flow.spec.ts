@@ -16,6 +16,9 @@ test.describe('Encore V2 Index E2E Flow', () => {
     const response = await page.goto('/');
     expect(response?.status()).toBe(200);
 
+    // The loading screen repeats the header, so wait for the page itself to replace it
+    await expect(page.getByTestId('page-loading')).toHaveCount(0);
+
     // Verify header branding
     await expect(page.getByRole('link', { name: /ENCORE/ })).toBeVisible();
     await expect(page.getByText('// INDEX')).toBeVisible();

@@ -1,5 +1,7 @@
 import React from 'react';
+import Link from 'next/link';
 import type { IndexFactorDetail } from './types';
+import { SetLocationButton } from '@/components/location/SetLocationButton';
 
 /** Red (0) -> orange (50) -> green (100) stops used for every score color on the detail page. */
 const COLOR_STOPS: ReadonlyArray<readonly [number, number, number]> = [
@@ -113,32 +115,65 @@ export function ScoreTiles({ factors, overallScore }: ScoreTilesProps) {
       </div>
 
       <div className="grid flex-1 grid-cols-1 gap-3.5 sm:grid-cols-3 sm:grid-rows-1">
-        {entries.map(([factorName, factor]) => (
-          <div
-            key={factorName}
-            data-testid={`score-tile-${factorName}`}
-            className="flex min-h-0 flex-col justify-between gap-2 rounded-2xl px-4 py-3.5"
-            style={{ backgroundColor: scoreTintColor(factor.score) }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-base font-bold text-zinc-900">
-                {factorTitle(factorName)}
-              </span>
-              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-zinc-900">
-                {scoreVerdict(factor.score)}
-              </span>
+        {entries.map(([factorName, factor]) =>
+          factor.missing ? (
+            <div
+              key={factorName}
+              data-testid={`score-tile-${factorName}`}
+              className="flex min-h-0 flex-col justify-between gap-2 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 px-4 py-3.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-bold text-zinc-900">
+                  {factorTitle(factorName)}
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-zinc-600">
+                  {factor.missing.kind === 'left_out'
+                    ? 'Not counted'
+                    : 'Average'}
+                </span>
+              </div>
+              <p className="text-[15px] font-semibold leading-snug text-zinc-700">
+                {factor.missing.message}
+              </p>
+              {factor.missing.action === 'location' && <SetLocationButton />}
+              {factor.missing.action === 'budget' && (
+                <Link
+                  href="/preferences"
+                  className="self-start rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100"
+                >
+                  Set budget
+                </Link>
+              )}
             </div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-5xl font-extrabold leading-none tracking-tight text-zinc-900">
-                {factor.score}
-              </span>
-              <span className="text-sm font-semibold text-zinc-700">/100</span>
+          ) : (
+            <div
+              key={factorName}
+              data-testid={`score-tile-${factorName}`}
+              className="flex min-h-0 flex-col justify-between gap-2 rounded-2xl px-4 py-3.5"
+              style={{ backgroundColor: scoreTintColor(factor.score) }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-bold text-zinc-900">
+                  {factorTitle(factorName)}
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-zinc-900">
+                  {scoreVerdict(factor.score)}
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className="text-5xl font-extrabold leading-none tracking-tight text-zinc-900">
+                  {factor.score}
+                </span>
+                <span className="text-sm font-semibold text-zinc-700">
+                  /100
+                </span>
+              </div>
+              <p className="text-[13px] leading-snug text-zinc-700">
+                {factor.explanation}
+              </p>
             </div>
-            <p className="text-[13px] leading-snug text-zinc-700">
-              {factor.explanation}
-            </p>
-          </div>
-        ))}
+          ),
+        )}
       </div>
     </div>
   );

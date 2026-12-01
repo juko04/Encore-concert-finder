@@ -1,3 +1,5 @@
+import { applyOwnPrices } from '@/lib/prices/own-price';
+import { loadOwnPrices } from '@/lib/repositories/user-event-price-repository';
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -586,16 +588,16 @@ export async function getPersonalizedDiscoverData(
     }
   }
 
-  // 1. Fetch user profile, explicit artist preferences, and Spotify connection in parallel
-  const [storedProfile, userPreferences, spotifyConnection] = await Promise.all(
-    [
+  // 1. Fetch user profile, artist preferences, Spotify connection, and saved prices in parallel
+  const [storedProfile, userPreferences, spotifyConnection, ownPrices] =
+    await Promise.all([
       profileRepo.getProfile(userId),
       prefRepo.getPreferences(userId),
       spotifyRepo
         ? spotifyRepo.getConnection(userId).catch(() => null)
         : Promise.resolve(null),
-    ],
-  );
+      loadOwnPrices(userId, effectiveClient),
+    ]);
 
   // The selected/restored home location (cookie, else saved profile) is the single source of
   // truth for distance scoring, the "nearby" mode filter, and isLocationConfigured.
@@ -976,8 +978,9 @@ export async function getPersonalizedDiscoverData(
     locationOverride: locationOverride ?? undefined,
   };
 
+  // A show with no listed price is scored on the price this user saved for it, if any.
   const rankResult: RecommendationResult = rankEvents(
-    candidates,
+    applyOwnPrices(candidates, ownPrices),
     scoringContext,
   );
 

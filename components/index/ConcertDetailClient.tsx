@@ -1,6 +1,9 @@
 'use client';
 
+import { TicketPrice } from '@/components/prices/TicketPrice';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
+import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
+import { sortArtistsByAffinity } from '@/lib/recommendation/artist-affinity';
 import { GenreBadge } from './GenreBadge';
 import { isReviewsDemoEnabled } from '@/lib/reviews-demo/guard';
 import {
@@ -10,6 +13,7 @@ import {
 import { eventGenreList } from '@/lib/genres/catalog-genres';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { IndexEventItem } from './types';
 import { toIndexEventItem } from './types';
 import type { CanonicalEventSummary } from '@/lib/domain/catalog';
@@ -17,7 +21,6 @@ import type { ScoredEvent } from '@/lib/recommendation/types';
 import {
   formatIndexEventDate,
   formatFestivalRange,
-  formatIndexPrice,
   getVerifiedAvailabilityBadge,
   hasRealMatchScore,
 } from './formatters';
@@ -25,6 +28,13 @@ import { eventDistanceDetails } from '@/lib/location/radius';
 import { AudioPreviewPlayer } from './AudioPreviewPlayer';
 import { SpotifyArtistEmbed } from './SpotifyArtistEmbed';
 import { ScoreTiles } from './ScoreTiles';
+import { BillingName } from './BillingName';
+import {
+  findBackToBackSets,
+  isBackToBack,
+  isSameBilling,
+} from '@/lib/events/back-to-back';
+import { SetLocationButton } from '@/components/location/SetLocationButton';
 import { isValidSpotifyArtistId } from '@/lib/spotify/embed';
 import { EventCard } from './EventCard';
 import { EventImage } from './EventImage';
@@ -88,6 +98,7 @@ export function ConcertDetailClient({
     useWatchlist();
 
   const [preferences, setPreferences] = useState(initialPreferences);
+  const router = useRouter();
 
   const isPersonalized = hasRealMatchScore(event.personalScore);
   const score = event.personalScore?.score ?? 50;
@@ -102,9 +113,7 @@ export function ConcertDetailClient({
   const isCancelled = event.inventoryStatus === 'cancelled';
 
   const headlinerName = event.headlinerName || event.title;
-  const supportActs = (event.artists || []).filter(
-    (a) => a.name !== headlinerName && a.billingPosition !== 'headliner',
-  );
+  const supportActs = artistsBelowTitle(event, headlinerName);
 
   const distanceDetails = homeLocation
     ? eventDistanceDetails(
@@ -126,11 +135,26 @@ export function ConcertDetailClient({
   // Short names put the date/venue/price block beside the name; long names drop it below, with
   // the same fonts and item layout either way.
   const infoBeside = headlinerName.length <= 14;
-  const headlinerArtist =
-    event.artists.find((a) => a.name === headlinerName) ?? event.artists[0];
+  // A festival's player features the viewer's top artist on the bill, else the first listed.
+  const isFestival = isFestivalKind(event.eventKind);
+  const ranked = isFestival ? sortArtistsByAffinity(supportActs) : [];
+  const headlinerArtist = isFestival
+    ? (ranked.find((a) => isValidSpotifyArtistId(a.spotifyArtistId)) ??
+      ranked[0])
+    : (event.artists.find((a) => a.name === headlinerName) ?? event.artists[0]);
   const hasListen =
     Boolean(event.spotifyPreviewTrack) ||
     isValidSpotifyArtistId(headlinerArtist?.spotifyArtistId);
+
+  // Performers sharing a set are listed one by one; the player belongs to one of them.
+  const backToBackSets = findBackToBackSets(
+    event.title,
+    event.artists.map((a) => a.name),
+  );
+  const listenName =
+    (isFestival || isBackToBack(headlinerName)) && headlinerArtist
+      ? headlinerArtist.name
+      : headlinerName;
 
   const handlePreferenceChange = (
     artistId: string,
@@ -248,15 +272,18 @@ export function ConcertDetailClient({
                       : 'text-3xl leading-tight sm:text-4xl lg:text-5xl'
                   }`}
                 >
-                  {headlinerName}
+                  <BillingName name={headlinerName} />
                 </h1>
 
                 <SupportActsLine
                   acts={supportActs}
+                  prefix={
+                    isFestivalKind(event.eventKind) ? 'Featuring' : 'with'
+                  }
                   className="mt-1 text-base font-medium text-zinc-600"
                 />
 
-                {event.title && event.title !== headlinerName && (
+                {event.title && !isSameBilling(event.title, headlinerName) && (
                   <p className="mt-1 text-sm italic text-zinc-500">
                     {event.title}
                   </p>
@@ -303,14 +330,12 @@ export function ConcertDetailClient({
                 <div className="flex items-center gap-3">
                   <TicketIcon className="h-6 w-6 shrink-0 text-zinc-900" />
                   <div>
-                    <div className="text-[19px] font-extrabold tabular-nums leading-tight text-zinc-900">
-                      {formatIndexPrice(
-                        event.minPrice,
-                        event.maxPrice,
-                        event.currency,
-                        event.eventKind,
-                        event.ticketUrl,
-                      )}
+                    <div className="leading-tight">
+                      <TicketPrice
+                        event={{ ...event, headlinerName }}
+                        className="text-[19px] font-extrabold tabular-nums text-zinc-900"
+                        onSaved={() => router.refresh()}
+                      />
                     </div>
                     <div className="text-[13px] text-zinc-500">
                       Age policy: {event.ageRestriction || 'Not listed'}
@@ -430,6 +455,15 @@ export function ConcertDetailClient({
                 </span>
               </div>
 
+              {!homeLocation && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[13px] text-zinc-500">
+                    Set your location to see how far away this is.
+                  </span>
+                  <SetLocationButton />
+                </div>
+              )}
+
               {event.lat != null && event.lng != null && (
                 <div>
                   <span className="font-semibold text-zinc-800">
@@ -493,14 +527,14 @@ export function ConcertDetailClient({
                 </h2>
                 <AudioPreviewPlayer
                   track={event.spotifyPreviewTrack}
-                  artistName={headlinerName}
+                  artistName={listenName}
                   posterColor={event.posterColor}
                 />
               </div>
             ) : (
               <SpotifyArtistEmbed
                 spotifyArtistId={headlinerArtist?.spotifyArtistId}
-                artistName={headlinerName}
+                artistName={listenName}
               />
             )}
           </div>
@@ -578,6 +612,9 @@ export function ConcertDetailClient({
               const currentPref = preferences.find(
                 (p) => p.artistId === artistId,
               );
+              const partners = backToBackSets
+                .find((set) => set.includes(artist.name))
+                ?.filter((name) => name !== artist.name);
               return (
                 <div
                   key={artistId}
@@ -589,7 +626,7 @@ export function ConcertDetailClient({
                         {artist.name}
                       </span>
                       <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-600">
-                        {artist.billingPosition}
+                        {partners ? 'B2B set' : artist.billingPosition}
                       </span>
                       {currentPref && (
                         <span className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
@@ -598,11 +635,13 @@ export function ConcertDetailClient({
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-zinc-400">
-                      {artist.billingPosition === 'headliner'
-                        ? 'Primary performer / headliner'
-                        : artist.billingPosition === 'support'
-                          ? 'Touring support act'
-                          : 'Lineup performer'}
+                      {partners
+                        ? `Playing back to back with ${partners.join(' and ')}`
+                        : artist.billingPosition === 'headliner'
+                          ? 'Primary performer / headliner'
+                          : artist.billingPosition === 'support'
+                            ? 'Touring support act'
+                            : 'Lineup performer'}
                     </p>
                   </div>
 

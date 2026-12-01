@@ -9,6 +9,9 @@ test.describe('Application Smoke Tests', () => {
     // Check HTTP status
     expect(response?.status()).toBe(200);
 
+    // The loading screen repeats the header, so wait for the page itself to replace it
+    await expect(page.getByTestId('page-loading')).toHaveCount(0);
+
     // Verify Encore Index branding
     await expect(page.getByRole('link', { name: /ENCORE/ })).toBeVisible();
     await expect(page.getByText('// INDEX')).toBeVisible();

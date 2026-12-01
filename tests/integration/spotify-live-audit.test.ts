@@ -457,8 +457,10 @@ describe('Spotify Live Activation & End-to-End Database Integration Audit', () =
 
       expect(scored.scoredEvent.isExploratory).toBe(false);
       expect(scored.scoredEvent.factors.artist.score).toBe(70);
-      // Under balanced preset (55% artist weight, see PRESET_WEIGHTS), +30 artist points adds ~+16.5 composite points
-      expect(scored.scoredEvent.score).toBe(61);
+      // No home location or budget here, so only the artist factor counts
+      expect(scored.scoredEvent.factors.distance.weight).toBe(0);
+      expect(scored.scoredEvent.factors.price.weight).toBe(0);
+      expect(scored.scoredEvent.score).toBe(70);
       expect(scored.scoredEvent.explanation).toContain('Spotify top artist');
     });
 
@@ -623,8 +625,8 @@ describe('Spotify Live Activation & End-to-End Database Integration Audit', () =
       });
 
       expect(scored.scoredEvent.factors.artist.score).toBe(100);
-      // Under balanced preset (55% artist weight, see PRESET_WEIGHTS), +60 artist points adds +33 composite points
-      expect(scored.scoredEvent.score).toBe(77.5);
+      // No home location or budget here, so only the artist factor counts
+      expect(scored.scoredEvent.score).toBe(100);
       expect(scored.scoredEvent.explanation).toContain('Favorite artist');
     });
   });

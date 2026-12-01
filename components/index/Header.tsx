@@ -31,7 +31,18 @@ export interface HeaderProps {
   };
   isAuthenticated?: boolean;
   userEmail?: string | null;
+  /** Loading placeholder: sign-in state is not known yet, so show no account controls. */
+  authPending?: boolean;
 }
+
+/**
+ * Sign-in state from the last fully rendered header in this browser tab, so a loading
+ * placeholder keeps the same tabs. Written only in an effect, so it is never set on the server.
+ */
+let lastKnownAuth: {
+  isAuthenticated: boolean;
+  userEmail?: string | null;
+} | null = null;
 
 export function Header({
   savedCount = 0,
@@ -43,9 +54,21 @@ export function Header({
     calendar: '/calendar',
     preferences: '/preferences',
   },
-  isAuthenticated = false,
-  userEmail,
+  isAuthenticated: isAuthenticatedProp = false,
+  userEmail: userEmailProp,
+  authPending = false,
 }: HeaderProps) {
+  const isAuthenticated = authPending
+    ? (lastKnownAuth?.isAuthenticated ?? false)
+    : isAuthenticatedProp;
+  const userEmail = authPending ? lastKnownAuth?.userEmail : userEmailProp;
+  useEffect(() => {
+    if (authPending) return;
+    lastKnownAuth = {
+      isAuthenticated: isAuthenticatedProp,
+      userEmail: userEmailProp,
+    };
+  }, [authPending, isAuthenticatedProp, userEmailProp]);
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -134,7 +157,9 @@ export function Header({
   }>;
 
   // The login page already shows the sign-in form; avoid a redundant button.
-  const hideSignIn = Boolean(pathname?.startsWith('/login'));
+  // While loading on a first visit the sign-in state is unknown, so no button is shown.
+  const hideSignIn =
+    (authPending && !lastKnownAuth) || Boolean(pathname?.startsWith('/login'));
 
   const isLinkActive = (href: string, matchExact?: boolean) => {
     if (!pathname) return false;

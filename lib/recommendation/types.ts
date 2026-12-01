@@ -27,6 +27,9 @@ export interface ScoringWeights {
 
 export type FieldEvidenceStatus = 'verified' | 'neutral_missing' | 'suppressed';
 
+/** Why a factor is left out of the match score: the viewer has not told us what to compare to. */
+export type FactorExclusion = 'no_user_location' | 'no_user_budget';
+
 export interface FactorScore {
   factor: 'artist' | 'distance' | 'price';
   score: number; // 0 to 100
@@ -36,6 +39,8 @@ export interface FactorScore {
   fieldStatus: FieldEvidenceStatus;
   explanation: string;
   diagnostics?: Record<string, unknown>;
+  /** Set when the factor does not count toward the score (weight 0, others re-weighted). */
+  exclusion?: FactorExclusion;
 }
 
 export interface MatchedArtistInfo {

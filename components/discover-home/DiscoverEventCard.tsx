@@ -1,16 +1,18 @@
 'use client';
 
+import { TicketPrice } from '@/components/prices/TicketPrice';
 import React from 'react';
 import Link from 'next/link';
 import type { IndexEventItem } from '@/components/index/types';
 import {
   formatIndexEventDate,
-  formatIndexPrice,
   getArtistAccent,
   getVerifiedAvailabilityBadge,
   getCardMatchScoreLabel,
 } from '@/components/index/formatters';
+import { BillingName } from '@/components/index/BillingName';
 import { SupportActsLine } from '@/components/index/SupportActsLine';
+import { artistsBelowTitle, isFestivalKind } from '@/lib/events/lineup';
 import { GenreBadge } from '@/components/index/GenreBadge';
 import { eventGenreList } from '@/lib/genres/catalog-genres';
 import { EventImage } from '@/components/index/EventImage';
@@ -28,19 +30,10 @@ export interface DiscoverEventCardProps {
 export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
   const headlinerName = event.headlinerName || event.title;
   const accent = getArtistAccent(headlinerName);
-  const supportActs = (event.artists || []).filter(
-    (a) => a.name !== headlinerName && a.billingPosition !== 'headliner',
-  );
+  const supportActs = artistsBelowTitle(event, headlinerName);
 
   const dateLabel = formatIndexEventDate(event);
   const [dayPart, timePart] = dateLabel.split(' · ');
-  const price = formatIndexPrice(
-    event.minPrice,
-    event.maxPrice,
-    event.currency,
-    event.eventKind,
-    event.ticketUrl,
-  );
   const badge = getVerifiedAvailabilityBadge(
     event.inventoryStatus,
     event.ticketRemainingPercent,
@@ -49,10 +42,9 @@ export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
   const place = [event.venueName, event.city].filter(Boolean).join(' · ');
 
   return (
-    <Link
-      href={`/concerts/${event.id}`}
+    <article
       data-testid="discover-event-card"
-      className="group flex w-60 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white transition-all duration-200 hover:border-zinc-300 hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] sm:w-64"
+      className="group relative flex w-60 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white transition-all duration-200 hover:border-zinc-300 hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] sm:w-64"
     >
       <EventImage
         event={event}
@@ -82,11 +74,18 @@ export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
 
       <div className="flex flex-1 flex-col gap-1 p-3.5">
         <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-zinc-900">
-          {headlinerName}
+          {/* after:inset-0 stretches this link over the whole card; price entry sits above it */}
+          <Link
+            href={`/concerts/${event.id}`}
+            className="focus-visible:outline-hidden after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-zinc-900"
+          >
+            <BillingName name={headlinerName} />
+          </Link>
         </h3>
         <SupportActsLine
           acts={supportActs}
-          className="line-clamp-1 text-xs text-zinc-500"
+          prefix={isFestivalKind(event.eventKind) ? 'Featuring' : 'with'}
+          className={`text-xs text-zinc-500 ${isFestivalKind(event.eventKind) ? 'line-clamp-2' : 'line-clamp-1'}`}
         />
         <GenreBadge
           genre={eventGenreList(event)}
@@ -98,7 +97,10 @@ export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
           {place}
         </p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-          <p className="text-xs font-semibold text-zinc-800">{price}</p>
+          <TicketPrice
+            event={{ ...event, headlinerName }}
+            className="text-xs font-semibold text-zinc-800"
+          />
           {matchLabel && (
             <span
               data-testid="card-match-score"
@@ -109,6 +111,6 @@ export function DiscoverEventCard({ event }: DiscoverEventCardProps) {
           )}
         </div>
       </div>
-    </Link>
+    </article>
   );
 }

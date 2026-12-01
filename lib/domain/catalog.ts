@@ -3,6 +3,7 @@
  * Canonical entities, value objects, relationships, DTOs, and transaction payload definitions.
  */
 
+import type { PriceEntry } from '@/lib/prices/own-price';
 import type { ArtistAffinity } from '@/lib/recommendation/artist-affinity';
 
 export type EventKind =
@@ -256,6 +257,8 @@ export interface CanonicalEventSummary {
   genresSource?: string | null;
   /** Set on the first day of a collapsed multi-day festival: the run's last local date. */
   festivalGroupEndDate?: string | null;
+  /** Signed-in viewer's own price entry for a show with no listed price (lib/prices). */
+  priceEntry?: PriceEntry;
 }
 
 export interface CanonicalEventDetail extends Event {

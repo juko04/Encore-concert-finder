@@ -117,4 +117,21 @@ describe('getDiscoverHomeData', () => {
     expect(data.rows.length).toBeGreaterThan(0);
     spy.mockRestore();
   });
+
+  it('puts Picked for you above the nearby row', async () => {
+    vi.mocked(getPersonalizedDiscoverData).mockResolvedValueOnce({
+      recommendations: [ev('mine')],
+      exploratory: [],
+    } as unknown as Awaited<ReturnType<typeof getPersonalizedDiscoverData>>);
+    const data = await getDiscoverHomeData({
+      catalogRepo: repo(() => [ev('close')]),
+      userId: 'u1',
+      homeLocation: { city: 'Denver', lat: null, lng: null } as never,
+      now: NOW,
+    });
+    expect(data.rows.slice(0, 2).map((r) => r.id)).toEqual([
+      'picked',
+      'near-home',
+    ]);
+  });
 });

@@ -9,18 +9,22 @@ import type { ScoredEvent } from '@/lib/recommendation/types';
 import { EventCard } from './EventCard';
 import { UndoToast } from './UndoToast';
 import { useWatchlist } from './useWatchlist';
+import { useEventsById } from './useEventsById';
 import { HeartIcon, BellIcon, ArrowRightIcon } from './icons';
 
 export interface SavedWatchlistClientProps {
-  events: Array<CanonicalEventSummary | ScoredEvent | IndexEventItem>;
+  /** Shows already loaded; any other saved or alerted show is fetched by id. */
+  events?: Array<CanonicalEventSummary | ScoredEvent | IndexEventItem>;
   exploreHref?: string;
 }
 
+const NO_EVENTS: NonNullable<SavedWatchlistClientProps['events']> = [];
+
 export function SavedWatchlistClient({
-  events: rawEvents,
+  events: rawEvents = NO_EVENTS,
   exploreHref = '/search',
 }: SavedWatchlistClientProps) {
-  const normalizedEvents = useMemo(() => {
+  const providedEvents = useMemo(() => {
     return rawEvents.map(toIndexEventItem);
   }, [rawEvents]);
 
@@ -33,7 +37,33 @@ export function SavedWatchlistClient({
     toggleAlert,
     undoStack,
     undo,
+    isHydrated,
   } = useWatchlist();
+
+  const knownIds = useMemo(
+    () => new Set(providedEvents.map((e) => e.id)),
+    [providedEvents],
+  );
+  const wantedIds = useMemo(
+    () => [...savedIds, ...alertIds],
+    [savedIds, alertIds],
+  );
+  const { fetched, isLoading, hasFailed, retry } = useEventsById(
+    wantedIds,
+    knownIds,
+  );
+  // Soonest first; shows already supplied by the page win over fetched copies.
+  const normalizedEvents = useMemo(() => {
+    const byId = new Map(
+      [...fetched.map(toIndexEventItem), ...providedEvents].map(
+        (e) => [e.id, e] as const,
+      ),
+    );
+    return Array.from(byId.values()).sort((a, b) =>
+      a.localStartDate.localeCompare(b.localStartDate),
+    );
+  }, [fetched, providedEvents]);
+  const stillLoading = !isHydrated || isLoading;
 
   const [activeTab, setActiveTab] = useState<'saved' | 'alerts'>('saved');
 
@@ -47,6 +77,7 @@ export function SavedWatchlistClient({
   }, [normalizedEvents, alertIds]);
 
   const displayedEvents = activeTab === 'saved' ? savedEvents : alertEvents;
+  const isEmpty = displayedEvents.length === 0;
 
   return (
     <div className="space-y-8 pb-16">
@@ -151,8 +182,28 @@ export function SavedWatchlistClient({
         </div>
       )}
 
+      {hasFailed && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 text-xs font-medium text-rose-700"
+        >
+          <span>Some saved shows could not be loaded.</span>
+          <button
+            type="button"
+            onClick={retry}
+            className="rounded-md border border-rose-200 bg-white px-2 py-1 hover:bg-rose-50"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
       {/* Event Cards Display */}
-      {displayedEvents.length === 0 ? (
+      {displayedEvents.length === 0 && stillLoading ? (
+        <p role="status" className="py-12 text-center text-sm text-zinc-500">
+          Loading your shows…
+        </p>
+      ) : displayedEvents.length === 0 && hasFailed ? null : isEmpty ? (
         <div className="space-y-4 rounded-3xl border border-dashed border-zinc-300 bg-white p-12 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-400">
             {activeTab === 'saved' ? (

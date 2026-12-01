@@ -52,7 +52,7 @@ export function buildRecommendationExplanation(input: ExplainerInput): string {
     parts.push('Unfamiliar artist (exploratory)');
   }
 
-  // 2. Distance part
+  // 2. Distance part (a factor left out of the score is not cited at all)
   if (input.distanceFactor.isAvailable) {
     const distMiles = input.distanceFactor.diagnostics?.distanceMiles as
       number | undefined;
@@ -67,7 +67,7 @@ export function buildRecommendationExplanation(input: ExplainerInput): string {
         parts.push(`${miles} mi away`);
       }
     }
-  } else {
+  } else if (!input.distanceFactor.exclusion) {
     parts.push('Location neutral');
   }
 
@@ -87,7 +87,7 @@ export function buildRecommendationExplanation(input: ExplainerInput): string {
         parts.push(`Above budget ($${price})`);
       }
     }
-  } else {
+  } else if (!input.priceFactor.exclusion) {
     parts.push('Price TBA');
   }
 

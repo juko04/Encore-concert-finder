@@ -59,3 +59,26 @@ export function resolveCalendarAnchor(options: {
     selectedDate: formatLocalDate(now),
   };
 }
+
+/** "YYYY-MM" for a year and 0-indexed month. */
+export function monthKey(year: number, month: number): string {
+  return `${year}-${pad(month + 1)}`;
+}
+
+/**
+ * First and last date shown in the month grid: the month itself plus the days of the
+ * neighbouring months that pad it to whole Sunday-Saturday weeks.
+ */
+export function getMonthGridRange(
+  year: number,
+  month: number,
+): { fromDate: string; toDate: string } {
+  const first = new Date(Date.UTC(year, month, 1, 12));
+  const last = new Date(Date.UTC(year, month + 1, 0, 12));
+  first.setUTCDate(first.getUTCDate() - first.getUTCDay());
+  last.setUTCDate(last.getUTCDate() + (6 - last.getUTCDay()));
+  return {
+    fromDate: first.toISOString().slice(0, 10),
+    toDate: last.toISOString().slice(0, 10),
+  };
+}
