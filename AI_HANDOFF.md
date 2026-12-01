@@ -38,6 +38,11 @@ Durable architecture records belong in [`docs/architecture/`](docs/architecture/
 - **Verified locally:** `format:check`, `lint`, `typecheck`, `npm test` (135 files, 1646 tests PASS), `npm run build` (with the flag on) PASS; visual check via static render in headless Chrome. Integration and Playwright E2E not run.
 - **Next action:** independent review; do NOT merge autonomously. Remove or replace the demo layer before any real reviews feature ships.
 
+### Latest (2026-11-29, branch `fix/detail-breakdown-venue-link`, PR #24, merged with `main`)
+
+- Concert detail: the score tiles (from the redesign below) now show each factor's weight and points plus the sum that makes the match % (`ScoreTiles`, `factorPoints`). Ticket button falls back to venue website → public source event page → venue web search when no ticket URL exists (`lib/events/venue-link.ts`). `CanonicalEventDetail.venue.website` added. The PR's earlier measured inline breakdown + toggle was dropped in favor of the redesign's always-visible tiles.
+- Limits: 0/256 local venues have `website`; `event_sources` is service-role only, so anon/user reads get no source URLs and most no-ticket shows fall to the search link. Proper fix: persist venue-scraped event pages as `events.official_url` at ingestion (not done). Duplicate seen: The Floozies 2026-12-04 at "Fox Theatre" (z2ent) vs "Fox Theatre & Cafe" (TM).
+
 ### Latest (2026-11-29, branch `feature/concert-page-redesign`, from `main`)
 
 - **Concert detail page redesign (UI only, no data/scoring/DB changes):** date/venue/price now sit beside a short headliner name (below it, same fonts, for names over 14 chars); the "View Factor Breakdown" drawer is replaced by always-visible color-scored tiles (`components/index/ScoreTiles.tsx`, red 0 / orange 50 / green 100, verdict word, overall-match dot on the 0-100 bar) that fill the hero's remaining height down to the Venue & Logistics card; Venue & Logistics moved under the ticket/watchlist/alert buttons; Decision Guide and the Spotify player share one row and height; vertical divider in the guide removed; Lineup & Billing full width below. Spotify "Listen" heading and attribution line are now screen-reader-only so the player aligns with the guide.

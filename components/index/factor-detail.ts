@@ -7,7 +7,12 @@ import type { IndexFactorDetail } from './types';
  * average, instead of presenting the neutral 50 as a rating.
  */
 export function toFactorDetail(factor: FactorScore): IndexFactorDetail {
-  const base = { score: factor.score, explanation: factor.explanation };
+  const base = {
+    score: factor.score,
+    weight: factor.weight,
+    points: factor.weightedContribution,
+    explanation: factor.explanation,
+  };
   if (factor.exclusion) {
     return {
       ...base,

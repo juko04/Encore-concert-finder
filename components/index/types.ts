@@ -27,6 +27,10 @@ export type IndexSortBy =
 
 export interface IndexFactorDetail {
   score: number;
+  /** Percentage weight (0-100) this factor carries in the composite score. */
+  weight?: number;
+  /** Points this factor adds to the match % (the engine's weighted contribution). */
+  points?: number;
   explanation: string;
   /** Present when there is no real score to show for this factor. */
   missing?: {

@@ -76,4 +76,66 @@ describe('ScoreTiles', () => {
     rerender(<ScoreTiles factors={{}} overallScore={50} />);
     expect(container.innerHTML).toBe('');
   });
+
+  it('shows each weight, its points and the sum when weights are known', () => {
+    const weighted = {
+      artist: { score: 40, weight: 70, explanation: 'Unfamiliar' },
+      distance: { score: 100, weight: 17, explanation: 'Close' },
+      price: { score: 50, weight: 13, explanation: 'Neutral' },
+    };
+    const { rerender } = render(
+      <ScoreTiles factors={weighted} overallScore={51.5} />,
+    );
+    expect(screen.getByTestId('score-weight-artist')).toHaveTextContent(
+      '× 70% weight = 28 pts',
+    );
+    expect(screen.getByTestId('score-weight-price')).toHaveTextContent(
+      '× 13% weight = 6.5 pts',
+    );
+    expect(screen.getByTestId('score-sum')).toHaveTextContent(
+      '28 + 17 + 6.5 = 51.5% match',
+    );
+    rerender(<ScoreTiles factors={weighted} overallScore={0} isSuppressed />);
+    expect(screen.getByTestId('score-sum')).toHaveTextContent(
+      '= 0 (suppressed: disliked artist)',
+    );
+  });
+
+  it('hides the weight lines and sum when weights are missing', () => {
+    render(<ScoreTiles factors={factors} overallScore={64.4} />);
+    expect(screen.queryByTestId('score-weight-artist')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('score-sum')).not.toBeInTheDocument();
+  });
+
+  it('leaves a left-out factor out of the sum and uses the engine points', () => {
+    render(
+      <ScoreTiles
+        factors={{
+          artist: { score: 40, weight: 84.6, points: 33.8, explanation: 'A' },
+          distance: {
+            score: 50,
+            weight: 0,
+            points: 0,
+            explanation: 'Set your city to score distance',
+            missing: {
+              kind: 'left_out',
+              message: 'Set your city to score distance',
+              action: 'location',
+            },
+          },
+          price: { score: 50, weight: 15.4, points: 7.7, explanation: 'P' },
+        }}
+        overallScore={41.6}
+      />,
+    );
+    expect(
+      screen.queryByTestId('score-weight-distance'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('score-weight-artist')).toHaveTextContent(
+      '× 84.6% weight = 33.8 pts',
+    );
+    expect(screen.getByTestId('score-sum')).toHaveTextContent(
+      '33.8 + 7.7 ≈ 41.6% match',
+    );
+  });
 });

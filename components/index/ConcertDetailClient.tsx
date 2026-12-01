@@ -12,6 +12,7 @@ import {
 } from '@/components/reviews/ConcertReviewsDemo';
 import { eventGenreList } from '@/lib/genres/catalog-genres';
 import React, { useState, useMemo } from 'react';
+import type { VenueLink } from '@/lib/events/venue-link';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { IndexEventItem } from './types';
@@ -62,6 +63,8 @@ export interface ConcertDetailClientProps {
   festivalDays?: Array<{ id: string; name: string; localStartDate: string }>;
   /** Viewer's home coordinates (when configured); omit distance when null. */
   homeLocation?: { lat: number; lng: number } | null;
+  /** Fallback destination for the ticket button when no ticket URL is known. */
+  venueLink?: VenueLink | null;
   initialPreferences?: Array<{
     artistId: string;
     level: 'favorite' | 'like' | 'ignore';
@@ -82,6 +85,7 @@ export function ConcertDetailClient({
   relatedEvents: rawRelated = [],
   festivalDays = [],
   homeLocation = null,
+  venueLink = null,
   initialPreferences = [],
   onSetPreference,
   onBack,
@@ -349,6 +353,7 @@ export function ConcertDetailClient({
               <ScoreTiles
                 factors={event.personalScore.factors}
                 overallScore={isPersonalized ? score : null}
+                isSuppressed={isDisliked}
               />
             )}
           </div>
@@ -381,6 +386,30 @@ export function ConcertDetailClient({
               (event.minPrice === 0 && event.maxPrice === 0) ? (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center text-xs font-semibold text-emerald-800">
                 Free Admission · No Advance Ticket Required
+              </div>
+            ) : venueLink ? (
+              <div className="space-y-1">
+                <a
+                  href={venueLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="venue-link-button"
+                  className="shadow-xs inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white transition-transform duration-150 ease-out hover:bg-zinc-800 active:scale-[0.97]"
+                >
+                  <span>
+                    {venueLink.kind === 'venue_search'
+                      ? 'Find Venue Website'
+                      : 'Tickets on Venue Site'}
+                  </span>
+                  <ArrowUpRightIcon className="h-4 w-4" />
+                </a>
+                <p className="text-center text-[11px] text-zinc-500">
+                  {venueLink.kind === 'event_page'
+                    ? 'No direct ticket link · opens the venue listing'
+                    : venueLink.kind === 'venue_website'
+                      ? 'No direct ticket link · opens the venue website'
+                      : 'No ticket link or venue website on file'}
+                </p>
               </div>
             ) : (
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-center text-xs font-semibold text-zinc-600">

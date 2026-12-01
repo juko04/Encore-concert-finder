@@ -535,6 +535,54 @@ describe('Index Components Unit Tests', () => {
       );
     });
 
+    it('shows factor weights and the sum, and falls back to the venue link without a ticket URL', () => {
+      const scored = {
+        ...MOCK_INDEX_ITEMS[0],
+        ticketUrl: null,
+        eventKind: 'concert' as const,
+        minPrice: null,
+        maxPrice: null,
+        personalScore: {
+          score: 51.5,
+          isPersonalized: true,
+          factors: {
+            artist: { score: 40, weight: 70, explanation: 'Unfamiliar' },
+            distance: { score: 100, weight: 17, explanation: 'Close' },
+            price: { score: 50, weight: 13, explanation: 'Neutral' },
+          },
+        },
+      };
+      render(
+        <ConcertDetailClient
+          event={scored}
+          venueLink={{
+            url: 'https://z2ent.com/events/detail/x',
+            kind: 'event_page',
+          }}
+        />,
+      );
+
+      const link = screen.getByTestId('venue-link-button');
+      expect(link).toHaveAttribute('href', 'https://z2ent.com/events/detail/x');
+      expect(link).toHaveTextContent('Tickets on Venue Site');
+      expect(
+        screen.queryByText(/Ticket Link Unavailable/),
+      ).not.toBeInTheDocument();
+
+      expect(screen.getByTestId('score-weight-artist')).toHaveTextContent(
+        '× 70% weight = 28 pts',
+      );
+      expect(screen.getByTestId('score-weight-distance')).toHaveTextContent(
+        '× 17% weight = 17 pts',
+      );
+      expect(screen.getByTestId('score-weight-price')).toHaveTextContent(
+        '× 13% weight = 6.5 pts',
+      );
+      expect(screen.getByTestId('score-sum')).toHaveTextContent(
+        '28 + 17 + 6.5 = 51.5% match',
+      );
+    });
+
     it('uses homeLocation (with city centroid fallback) instead of hardcoded Denver and disambiguates duplicate festival dates', () => {
       const boulderNoCoords = {
         ...MOCK_INDEX_ITEMS[0],
